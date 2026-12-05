@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import ProjectListItem from "~/components/ProjectListItem.vue";
+import { queryValueList, searchFilterExpression, useListQuery } from "~/composables/useListQuery";
 import type { ProjectListEntry } from "~/types/project";
 
 const appConfig = useAppConfig();
 const route = useRoute();
 const router = useRouter();
 const { getSearchHighlightTerms, searchContentItems } = useArticleSearch();
+const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, clearFilters, paginate } = useListQuery(["status"]);
 const { data: projectItems } = await useAsyncData("projects-list", () =>
   $fetch<ProjectListEntry[]>("/api/projects"),
   {
@@ -13,26 +15,13 @@ const { data: projectItems } = await useAsyncData("projects-list", () =>
   },
 );
 const projects = computed(() => projectItems.value);
-const queryValueList = (value: unknown) => (
-  Array.isArray(value) ? value : [value]
-).filter((item): item is string => typeof item === "string" && item.trim().length > 0);
-const quoteSearchValue = (value: string) => `"${value.replaceAll('"', '\\"')}"`;
-const selectedCategories = computed(() => queryValueList(route.query.category));
-const selectedTags = computed(() => [
-  ...queryValueList(route.query.tag),
-  ...queryValueList(route.query.tags),
-]);
 const selectedStatuses = computed(() => queryValueList(route.query.status));
-const freeSearchQuery = computed(() => [
-  ...queryValueList(route.query.q),
-  ...queryValueList(route.query.search),
-].join(" ").trim());
 const projectSearchInput = ref(freeSearchQuery.value);
 const structuredSearchQuery = computed(() => [
   freeSearchQuery.value,
-  ...selectedCategories.value.map((category) => `category=${quoteSearchValue(category)}`),
-  ...selectedTags.value.map((tag) => `tag=${quoteSearchValue(tag)}`),
-  ...selectedStatuses.value.map((status) => `status=${quoteSearchValue(status)}`),
+  ...selectedCategories.value.map((category) => searchFilterExpression("category", category)),
+  ...selectedTags.value.map((tag) => searchFilterExpression("tag", tag)),
+  ...selectedStatuses.value.map((status) => searchFilterExpression("status", status)),
 ].filter(Boolean).join(" "));
 const filteredProjects = computed(() => (
   structuredSearchQuery.value
@@ -44,32 +33,10 @@ const filteredProjects = computed(() => (
     })), structuredSearchQuery.value)
     : projects.value
 ));
-const projectCount = computed(() => filteredProjects.value.length);
 const isFiltered = computed(() => structuredSearchQuery.value.length > 0);
 const highlightTerms = computed(() => getSearchHighlightTerms(structuredSearchQuery.value));
 const pageSize = computed(() => appConfig.projects.pageSize);
-const requestedPage = computed(() => {
-  const page = Number.parseInt(String(route.query.page || "1"), 10);
-
-  return Number.isFinite(page) ? page : 1;
-});
-const pageCount = computed(() => Math.max(1, Math.ceil(projectCount.value / pageSize.value)));
-const currentPage = computed(() => Math.min(Math.max(1, requestedPage.value), pageCount.value));
-const projectStartIndex = computed(() => (currentPage.value - 1) * pageSize.value);
-const paginatedProjects = computed(() => (
-  filteredProjects.value.slice(projectStartIndex.value, projectStartIndex.value + pageSize.value)
-));
-const setPage = async (page: number) => {
-  const nextQuery = { ...route.query };
-
-  if (page <= 1) {
-    delete nextQuery.page;
-  } else {
-    nextQuery.page = String(page);
-  }
-
-  await router.push({ query: nextQuery });
-};
+const { count: projectCount, currentPage, pageCount, startIndex: projectStartIndex, pageItems: paginatedProjects, setPage } = paginate(filteredProjects, pageSize);
 const submitProjectSearch = async () => {
   const nextQuery = { ...route.query };
   const query = projectSearchInput.value.trim();
@@ -90,20 +57,6 @@ const setProjectQueryFilter = async (key: "category" | "tag" | "status", value: 
   delete nextQuery.page;
   await router.push({ query: nextQuery });
 };
-const clearFilters = async () => {
-  const nextQuery = { ...route.query };
-
-  delete nextQuery.category;
-  delete nextQuery.tag;
-  delete nextQuery.tags;
-  delete nextQuery.status;
-  delete nextQuery.q;
-  delete nextQuery.search;
-  delete nextQuery.page;
-
-  await router.push({ query: nextQuery });
-};
-
 watch(freeSearchQuery, (value) => {
   projectSearchInput.value = value;
 });

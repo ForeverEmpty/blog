@@ -19,7 +19,6 @@ type SiteControlArticle = {
 
 const props = withDefaults(defineProps<{
   notifications?: SiteControlNotification[]
-  articles?: SiteControlArticle[]
   adminHref: string
   adminLabel: string
   adminActive?: boolean
@@ -27,7 +26,6 @@ const props = withDefaults(defineProps<{
   subscribeLabel?: string
 }>(), {
   notifications: () => [],
-  articles: () => [],
   adminActive: false,
   subscribeHref: '/subscribe',
   subscribeLabel: '订阅中心'
@@ -40,7 +38,12 @@ const open = ref(false)
 const readingMode = ref(false)
 const readIds = ref<string[]>([])
 const dismissedIds = ref<string[]>([])
-const liveArticles = ref<SiteControlArticle[]>([])
+const { data: calendarArticles, status: calendarStatus, execute: loadCalendar } = useFetch<SiteControlArticle[]>('/api/blog/activity', {
+  key: 'site-calendar-articles',
+  server: false,
+  immediate: false,
+  default: () => []
+})
 
 const readStorageKey = 'chankoblog-site-notifications-read'
 const dismissedStorageKey = 'chankoblog-site-notifications-dismissed'
@@ -73,9 +76,6 @@ const readingModeLabel = computed(() => (
   readingMode.value && isArticlePage.value ? '退出阅读模式' : '进入阅读模式'
 ))
 const subscribeActive = computed(() => route.path === props.subscribeHref)
-const calendarArticles = computed(() => (
-  liveArticles.value.length > 0 ? liveArticles.value : props.articles
-))
 const articleCountByDate = computed(() => {
   const groups = new Map<string, SiteControlArticle[]>()
 
@@ -264,18 +264,6 @@ const calendarCellTitle = (dateKey: string, articles: SiteControlArticle[]) => {
 const calendarDayHref = (dateKey: string) => (
   `/blog?q=${encodeURIComponent(`date="${dateKey}"`)}`
 )
-const refreshCalendarArticles = async () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  try {
-    liveArticles.value = await $fetch<SiteControlArticle[]>('/api/blog/activity')
-    calendarToday.value = formatDateKey(new Date())
-  } catch {
-    liveArticles.value = []
-  }
-}
 const isInternalLink = (href: string) => (
   href.startsWith('/') &&
   !href.startsWith('//') &&
@@ -379,14 +367,16 @@ watch(open, async (isOpen) => {
     return
   }
 
-  await refreshCalendarArticles()
+  calendarToday.value = formatDateKey(new Date())
+  if (calendarStatus.value === 'idle' || calendarStatus.value === 'error') {
+    void loadCalendar()
+  }
   await nextTick()
   panelRef.value?.focus()
 })
 
 onMounted(() => {
   calendarToday.value = formatDateKey(new Date())
-  void refreshCalendarArticles()
   readIds.value = readStoredIds(readStorageKey)
   dismissedIds.value = readStoredIds(dismissedStorageKey)
   readingMode.value = localStorage.getItem(readingModeStorageKey) === '1' && isArticlePage.value
@@ -587,7 +577,12 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <div class="pb-1" aria-label="最近几个月文章发布热力图">
+              <p v-if="calendarStatus === 'pending'" class="m-0 text-sm text-muted" role="status">正在加载提交记录…</p>
+              <div v-else-if="calendarStatus === 'error'" class="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
+                提交记录加载失败。
+                <AppButton size="sm" @click="loadCalendar()">重试</AppButton>
+              </div>
+              <div v-else class="pb-1" aria-label="最近几个月文章发布热力图">
                 <div
                   class="grid gap-0.5"
                   :style="{ gridTemplateColumns: `repeat(${calendarWeeks.length}, minmax(0, 1fr))` }"

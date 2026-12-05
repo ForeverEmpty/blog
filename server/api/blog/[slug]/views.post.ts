@@ -1,6 +1,7 @@
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug') || ''
-  const article = (await readArticles()).find((item) => item.slug === slug)
+  const source = await findArticleSource(slug)
+  const article = source?.article
 
   if (!article || !isArticlePublic(article)) {
     throw createError({
@@ -13,10 +14,5 @@ export default defineEventHandler(async (event) => {
   const ip = getRequestIP(event, { xForwardedFor: true }) || forwardedFor || 'unknown'
   const userAgent = getRequestHeader(event, 'user-agent') || 'unknown'
   const visitorKey = createViewVisitorKey(slug, ip, userAgent)
-  const result = await recordArticleView(slug, visitorKey)
-
-  return {
-    ...result,
-    views: Math.max(article.views, result.views)
-  }
+  return recordArticleView(slug, visitorKey, article.views)
 })

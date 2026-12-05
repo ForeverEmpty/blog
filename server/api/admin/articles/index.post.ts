@@ -36,7 +36,6 @@ export default defineEventHandler(async (event) => {
     id: previousSlug,
     slug
   })
-  await upsertPublicArticleIndex(article, previousSlug === article.slug ? undefined : previousSlug)
   invalidatePublicArticleCache(
     previousSlug === article.slug ? article.slug : [previousSlug, article.slug]
   )

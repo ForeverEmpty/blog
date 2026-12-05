@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { writeAtomicFile } from './atomicFile'
 
 export type AdminArticle = {
   id: string
@@ -255,6 +256,10 @@ export const isArticlePublic = (article: ArticleVisibilityCandidate) => {
   return isPublishedValue(article.published)
 }
 
+export const canReadArticleBody = (article: ArticleVisibilityCandidate & { locked?: boolean }) => (
+  isArticlePublic(article) && article.locked !== true
+)
+
 const isArticleMarkedPublished = (workflowStatus: ArticleWorkflowStatus) => workflowStatus === 'published'
 
 export const articleFilePath = (slug: string) => {
@@ -493,7 +498,7 @@ const promoteReadyScheduledArticle = async (slug: string, raw: string, article: 
     published: true
   }
 
-  await writeFile(articleFilePath(slug), stringifyArticleMarkdown(promotedArticle), 'utf8')
+  await writeAtomicFile(articleFilePath(slug), stringifyArticleMarkdown(promotedArticle))
 
   return promotedArticle
 }
@@ -521,10 +526,19 @@ export const readArticles = async () => {
   return articles.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date))
 }
 
-export const readArticle = async (slug: string) => {
-  const views = await readArticleViews()
+export const readArticleSource = async (slug: string) => {
   const raw = await readFile(articleFilePath(slug), 'utf8')
-  const article = await promoteReadyScheduledArticle(slug, raw, parseArticleMarkdown(raw, slug))
+  return { raw, article: parseArticleMarkdown(raw, slug) }
+}
+
+export const findArticleSource = (slug: string) => readArticleSource(slug).catch((error: NodeJS.ErrnoException) => {
+  if (error.code !== 'ENOENT') throw error
+  return null
+})
+
+export const readArticle = async (slug: string) => {
+  const [source, views] = await Promise.all([readArticleSource(slug), readArticleViews()])
+  const article = await promoteReadyScheduledArticle(slug, source.raw, source.article)
 
   return {
     ...article,
@@ -584,7 +598,7 @@ export const saveArticle = async (payload: Partial<AdminArticle> & { slug?: stri
     markdown: payload.markdown || ''
   }
 
-  await writeFile(articleFilePath(slug), stringifyArticleMarkdown(article), 'utf8')
+  await writeAtomicFile(articleFilePath(slug), stringifyArticleMarkdown(article))
 
   if (previousSlug !== slug && existing) {
     await unlink(articleFilePath(previousSlug)).catch(() => {})
@@ -891,8 +905,35 @@ export const writeNotificationSettings = (settings: Partial<AdminNotificationSet
 )
 export const readComments = () => readJsonFile<Record<string, BlogComment[]>>(commentsPath(), {})
 export const writeComments = (comments: Record<string, BlogComment[]>) => writeJsonFile(commentsPath(), comments)
-export const readArticleViews = () => readJsonFile<ArticleViews>(viewsPath(), {})
-export const writeArticleViews = (views: ArticleViews) => writeJsonFile(viewsPath(), views)
+const readArticleViewsFile = async (): Promise<ArticleViews> => {
+  try {
+    const data: unknown = JSON.parse(await readFile(viewsPath(), 'utf8'))
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Invalid article views file')
+    }
+
+    return data as ArticleViews
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return {}
+    }
+
+    throw error
+  }
+}
+
+export const readArticleViews = () => readArticleViewsFile().catch(() => ({} as ArticleViews))
+
+let pendingViewWrite = Promise.resolve()
+const queueViewWrite = <T>(write: () => Promise<T>) => {
+  const operation = pendingViewWrite.then(write)
+  pendingViewWrite = operation.then(() => {}, () => {})
+  return operation
+}
+
+export const restoreArticleViews = (content: string | Uint8Array) => (
+  queueViewWrite(() => writeAtomicFile(viewsPath(), content))
+)
 
 export const createViewVisitorKey = (slug: string, ip: string, userAgent: string) => (
   createHash('sha256')
@@ -901,53 +942,48 @@ export const createViewVisitorKey = (slug: string, ip: string, userAgent: string
     .slice(0, 32)
 )
 
-export const recordArticleView = async (slug: string, visitorKey: string) => {
+export const recordArticleView = async (slug: string, visitorKey: string, minimumViews = 0) => {
   assertSafeSlug(slug)
 
-  const views = await readArticleViews()
-  const now = Date.now()
-  const dedupeWindowMs = 30 * 60 * 1000
-  const cutoff = now - dedupeWindowMs
-  const current = views[slug] || {
-    total: 0,
-    updatedAt: new Date(0).toISOString(),
-    recentVisitors: {}
-  }
-  const recentVisitors = Object.fromEntries(
-    Object.entries(current.recentVisitors || {})
-      .filter(([, visitedAt]) => Number(visitedAt) > cutoff)
-  )
-  const counted = !recentVisitors[visitorKey]
+  return queueViewWrite(async () => {
+    const views = await readArticleViewsFile()
+    const now = Date.now()
+    const dedupeWindowMs = 30 * 60 * 1000
+    const cutoff = now - dedupeWindowMs
+    const current = views[slug] || {
+      total: 0,
+      updatedAt: new Date(0).toISOString(),
+      recentVisitors: {}
+    }
+    const recentVisitors = Object.fromEntries(
+      Object.entries(current.recentVisitors || {})
+        .filter(([, visitedAt]) => Number(visitedAt) > cutoff)
+    )
+    const counted = !recentVisitors[visitorKey]
+    current.total = Math.max(minimumViews, Number(current.total) || 0)
 
-  if (counted) {
-    current.total = Math.max(0, Number(current.total) || 0) + 1
-    current.updatedAt = new Date(now).toISOString()
-    const dateKey = new Date(now).toISOString().slice(0, 10)
-    const daily = current.daily || {}
+    if (counted) {
+      current.total += 1
+      current.updatedAt = new Date(now).toISOString()
+      const dateKey = new Date(now).toISOString().slice(0, 10)
+      const daily = current.daily || {}
 
-    daily[dateKey] = Math.max(0, Number(daily[dateKey]) || 0) + 1
-    current.daily = daily
-  }
+      daily[dateKey] = Math.max(0, Number(daily[dateKey]) || 0) + 1
+      current.daily = daily
+    }
 
-  recentVisitors[visitorKey] = now
-  current.recentVisitors = recentVisitors
-  views[slug] = current
-  await writeArticleViews(views)
+    recentVisitors[visitorKey] = now
+    current.recentVisitors = recentVisitors
+    views[slug] = current
+    await writeAtomicFile(viewsPath(), `${JSON.stringify(views, null, 2)}\n`)
 
-  return {
-    slug,
-    views: current.total,
-    counted,
-    updatedAt: current.updatedAt
-  }
-}
-
-export const getArticleViewCount = async (slug: string) => {
-  assertSafeSlug(slug)
-
-  const views = await readArticleViews()
-
-  return Math.max(0, Number(views[slug]?.total) || 0)
+    return {
+      slug,
+      views: current.total,
+      counted,
+      updatedAt: current.updatedAt
+    }
+  })
 }
 
 export const createId = (prefix: string, seed: string) => (

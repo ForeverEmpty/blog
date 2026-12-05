@@ -1,13 +1,19 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { isArticlePublic, readArticle, readArticles } from './adminStorage'
+import { canReadArticleBody, findArticleSource, isArticlePublic, readArticle, readArticles } from './adminStorage'
 import type { AdminArticle } from './adminStorage'
+import { writeAtomicFile } from './atomicFile'
 
-export type PublicArticle = AdminArticle & {
-  body?: Record<string, unknown>
+type PublicArticleMetadata = Omit<AdminArticle, 'markdown'>
+
+export type PublicArticleListItem = PublicArticleMetadata & {
   contentText?: string
+}
+
+export type PublicArticle = PublicArticleMetadata & {
+  body?: Record<string, unknown>
 }
 
 export type PublicArticleDetail = PublicArticle & {
@@ -19,53 +25,35 @@ type PublicArticleListOptions = {
 }
 
 type PublicArticleIndex = {
-  version: 1
+  version: 2
   signature: string
   generatedAt: string
-  articles: PublicArticle[]
+  articles: PublicArticleListItem[]
 }
 
 const publicArticleCacheTtlMs = 10_000
-const publicArticlesCache = new Map<string, {
+let publicArticleMetadataCache: {
   expiresAt: number
-  articles: PublicArticle[]
-}>()
+  articles: PublicArticleListItem[]
+} | undefined
 const publicArticleDetailCache = new Map<string, {
   expiresAt: number
   signature: string
-  article: PublicArticle
+  body: NonNullable<PublicArticle['body']>
 }>()
 let publicArticleIndexCache: {
   expiresAt: number
   index: PublicArticleIndex
 } | undefined
+let articleCacheGeneration = 0
 
 const publicArticleIndexPath = () => resolve(process.cwd(), 'data', 'public-articles-index.json')
 const contentBlogDir = () => resolve(process.cwd(), 'content', 'blog')
 
-const createArticleSignature = (article: AdminArticle) => (
-  createHash('sha256')
-    .update(JSON.stringify({
-      slug: article.slug,
-      title: article.title,
-      description: article.description,
-      date: article.date,
-      scheduledAt: article.scheduledAt,
-      author: article.author,
-      authorUrl: article.authorUrl,
-      category: article.category,
-      workflowStatus: article.workflowStatus,
-      published: article.published,
-      locked: article.locked,
-      pinned: article.pinned,
-      tags: article.tags,
-      markdown: article.markdown,
-    }))
-    .digest('hex')
-)
-
 export const invalidatePublicArticleCache = (slugs?: string | string[]) => {
-  publicArticlesCache.clear()
+  articleCacheGeneration += 1
+  publicArticleMetadataCache = undefined
+  publicArticleIndexCache = undefined
 
   if (!slugs) {
     publicArticleDetailCache.clear()
@@ -105,33 +93,15 @@ const stripMarkdownForSearch = (markdown: string) => (
     .trim()
 )
 
-export const toPublicArticleListItem = (
-  article: AdminArticle,
-  options: PublicArticleListOptions = {},
-): PublicArticle => {
-  if (!options.includeSearchText) {
-    const { markdown: _markdown, ...metadata } = article
-
-    return {
-      ...metadata,
-      markdown: '',
-    }
-  }
-
-  const contentText = stripMarkdownForSearch(article.markdown)
-
-  return {
-    ...article,
-    markdown: contentText,
-    contentText,
-  }
+const toIndexedArticle = ({ markdown, ...metadata }: AdminArticle): PublicArticleListItem => {
+  return metadata.locked ? metadata : { ...metadata, contentText: stripMarkdownForSearch(markdown) }
 }
 
 const readPublicArticleIndexFile = async () => {
   const raw = await readFile(publicArticleIndexPath(), 'utf8')
   const parsed = JSON.parse(raw) as Partial<PublicArticleIndex>
 
-  if (parsed.version !== 1 || !Array.isArray(parsed.articles) || typeof parsed.signature !== 'string') {
+  if (parsed.version !== 2 || !Array.isArray(parsed.articles) || typeof parsed.signature !== 'string') {
     throw new Error('Invalid public article index')
   }
 
@@ -139,24 +109,23 @@ const readPublicArticleIndexFile = async () => {
 }
 
 const writePublicArticleIndexFile = async (index: PublicArticleIndex) => {
-  await mkdir(resolve(process.cwd(), 'data'), { recursive: true })
-  await writeFile(publicArticleIndexPath(), `${JSON.stringify(index, null, 2)}\n`, 'utf8')
+  await writeAtomicFile(publicArticleIndexPath(), `${JSON.stringify(index, null, 2)}\n`)
   publicArticleIndexCache = {
     index,
     expiresAt: Date.now() + publicArticleCacheTtlMs,
   }
-  publicArticlesCache.clear()
+  publicArticleMetadataCache = undefined
 
   return index
 }
 
-const buildPublicArticleIndex = async () => {
+const buildPublicArticleIndex = async (signature: string) => {
   const articles = await readArticles()
   const index = {
-    version: 1,
-    signature: await createContentDirectorySignature(),
+    version: 2,
+    signature,
     generatedAt: new Date().toISOString(),
-    articles: articles.map((article) => toPublicArticleListItem(article, { includeSearchText: true })),
+    articles: articles.map(toIndexedArticle),
   } satisfies PublicArticleIndex
 
   return writePublicArticleIndexFile(index)
@@ -177,7 +146,7 @@ const readPublicArticleIndex = async () => {
   const index = await readPublicArticleIndexFile().catch(() => null)
 
   if (!index || index.signature !== signature) {
-    return buildPublicArticleIndex()
+    return buildPublicArticleIndex(signature)
   }
 
   publicArticleIndexCache = {
@@ -188,85 +157,41 @@ const readPublicArticleIndex = async () => {
   return index
 }
 
-export const rebuildPublicArticleIndex = async () => {
-  publicArticleIndexCache = undefined
-  invalidatePublicArticleCache()
-
-  return buildPublicArticleIndex()
-}
-
-export const upsertPublicArticleIndex = async (article: AdminArticle, previousSlug?: string) => {
-  const index = await readPublicArticleIndexFile().catch(() => null)
-
-  if (!index) {
-    return rebuildPublicArticleIndex()
-  }
-
-  const nextArticle = toPublicArticleListItem(article, { includeSearchText: true })
-  const articles = index.articles.filter((item) => (
-    item.slug !== article.slug && (!previousSlug || item.slug !== previousSlug)
-  ))
-
-  articles.push(nextArticle)
-
-  return writePublicArticleIndexFile({
-    version: 1,
-    signature: await createContentDirectorySignature(),
-    generatedAt: new Date().toISOString(),
-    articles: articles.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date)),
-  })
-}
-
-export const removePublicArticleFromIndex = async (slug: string) => {
-  const index = await readPublicArticleIndexFile().catch(() => null)
-
-  if (!index) {
-    return rebuildPublicArticleIndex()
-  }
-
-  return writePublicArticleIndexFile({
-    ...index,
-    signature: await createContentDirectorySignature(),
-    generatedAt: new Date().toISOString(),
-    articles: index.articles.filter((article) => article.slug !== slug),
-  })
-}
-
 export const readPublicArticles = async (options: PublicArticleListOptions = {}) => {
   const now = Date.now()
-  const cacheKey = options.includeSearchText ? 'search' : 'metadata'
-  const cachedArticles = publicArticlesCache.get(cacheKey)
+  const includeSearchText = options.includeSearchText === true
 
-  if (cachedArticles && cachedArticles.expiresAt > now) {
-    return cachedArticles.articles
+  if (!includeSearchText && publicArticleMetadataCache && publicArticleMetadataCache.expiresAt > now) {
+    return publicArticleMetadataCache.articles
   }
 
+  const generation = articleCacheGeneration
   const index = await readPublicArticleIndex()
 
   const publicArticles = index.articles
     .filter(isArticlePublic)
-    .map((article) => (
-      options.includeSearchText
-        ? article
-        : toPublicArticleListItem(article, options)
+    .map(({ contentText, ...metadata }) => (
+      includeSearchText && canReadArticleBody(metadata) ? { ...metadata, contentText } : metadata
     ))
 
-  publicArticlesCache.set(cacheKey, {
-    articles: publicArticles,
-    expiresAt: now + publicArticleCacheTtlMs,
-  })
+  if (!includeSearchText && generation === articleCacheGeneration) {
+    publicArticleMetadataCache = { articles: publicArticles, expiresAt: now + publicArticleCacheTtlMs }
+  }
 
   return publicArticles
 }
 
-export const readPublicArticle = async (slug: string): Promise<PublicArticle | null> => {
-  const now = Date.now()
-  const cachedArticle = publicArticleDetailCache.get(slug)
+export const readReadableArticleSource = async (slug: string) => {
+  const source = await findArticleSource(slug)
 
-  if (cachedArticle && cachedArticle.expiresAt > now) {
-    return cachedArticle.article
+  if (!source || !canReadArticleBody(source.article)) {
+    throw createError({ statusCode: 404, statusMessage: 'Article content not found' })
   }
 
+  return source
+}
+
+export const readPublicArticle = async (slug: string): Promise<PublicArticle | null> => {
   const article = await readArticle(slug).catch(() => null)
 
   if (!article || !isArticlePublic(article)) {
@@ -274,29 +199,30 @@ export const readPublicArticle = async (slug: string): Promise<PublicArticle | n
     return null
   }
 
-  const signature = createArticleSignature(article)
-
-  const { body } = await parseMarkdownBody(
-    article.markdown,
-    {
-      id: `${article.slug}.md`,
-      path: article.path,
-      body: article.markdown,
-    },
-  )
-
-  const publicArticle = {
-    ...article,
-    markdown: stripMarkdownForSearch(article.markdown),
-    contentText: stripMarkdownForSearch(article.markdown),
-    body,
+  const { markdown, ...metadata } = article
+  if (!canReadArticleBody(article)) {
+    publicArticleDetailCache.delete(slug)
+    return metadata
   }
 
+  const now = Date.now()
+  const signature = createHash('sha256').update(markdown).digest('hex')
+  const cachedArticle = publicArticleDetailCache.get(slug)
+  if (cachedArticle?.signature === signature && cachedArticle.expiresAt > now) {
+    return { ...metadata, body: cachedArticle.body }
+  }
+
+  const { body } = await parseMarkdownBody(markdown, {
+    id: `${article.slug}.md`,
+    path: article.path,
+    body: markdown,
+  })
+
   publicArticleDetailCache.set(slug, {
-    article: publicArticle,
+    body,
     signature,
     expiresAt: now + publicArticleCacheTtlMs,
   })
 
-  return publicArticle
+  return { ...metadata, body }
 }

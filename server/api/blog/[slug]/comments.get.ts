@@ -1,7 +1,7 @@
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug') || ''
 
-  assertSafeSlug(slug)
+  await readReadableArticleSource(slug)
 
   const commentsBySlug = await readComments()
 

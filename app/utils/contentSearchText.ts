@@ -48,16 +48,3 @@ const readContentText = (value: unknown): string => {
 
 export const getContentSearchText = (content: unknown) =>
   readContentText(content).replace(/\s+/g, ' ').trim()
-
-export const withContentSearchText = <T extends { body?: unknown, markdown?: string, contentText?: string }>(item: T) => {
-  const contentText = getContentSearchText(item.body)
-  const markdown = [item.markdown, item.contentText, contentText]
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .join(' ')
-
-  return {
-    ...item,
-    contentText,
-    markdown
-  }
-}

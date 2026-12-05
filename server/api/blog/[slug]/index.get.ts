@@ -17,5 +17,5 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return { ...article, aiSummaryEnabled } satisfies PublicArticleDetail
+  return { ...article, aiSummaryEnabled: aiSummaryEnabled && !article.locked } satisfies PublicArticleDetail
 })

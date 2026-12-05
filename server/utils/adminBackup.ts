@@ -5,6 +5,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 import pg from 'pg'
 
 import { ensureAdminDatabase } from './adminDatabase'
+import { writeAtomicFile } from './atomicFile'
 
 export type AdminBackupFile = {
   path: string
@@ -693,9 +694,15 @@ export const restoreAdminBackup = async (backup: unknown) => {
     const target = resolveRestorePath(file.path)
     const content = file.encoding === 'base64' ? getBackupFileBuffer(file) : file.content
 
-    await mkdir(dirname(target), { recursive: true })
-    await writeFile(target, content)
+    if (target === resolve(process.cwd(), 'data', 'views.json')) {
+      await restoreArticleViews(content)
+      continue
+    }
+
+    await writeAtomicFile(target, content)
   }
+
+  invalidatePublicArticleCache()
 
   const database = await restoreDatabaseBackup(backup.database)
   const restoredFileStats = await Promise.all(

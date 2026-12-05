@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { PublicArticleListItem } from "~~/server/utils/publicArticles";
+
 const appConfig = useAppConfig();
 
 const { data: articles } = await useAsyncData("archive-list", () =>
-  $fetch("/api/blog"),
+  $fetch<PublicArticleListItem[]>("/api/blog"),
   {
     default: () => [],
   },

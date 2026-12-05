@@ -183,16 +183,7 @@ pnpm dev
 ### 5. Type check and build
 
 ```bash
-.\node_modules\.bin\vue-tsc.CMD --noEmit
-.\node_modules\.bin\tsc.CMD --noEmit
-pnpm build
-```
-
-Linux/macOS 可以使用：
-
-```bash
-./node_modules/.bin/vue-tsc --noEmit
-./node_modules/.bin/tsc --noEmit
+pnpm typecheck
 pnpm build
 ```
 
@@ -232,7 +223,7 @@ tags:
 | `workflowStatus: scheduled` | 定时发布，需配合 `scheduledAt`。 |
 | `workflowStatus: published` | 已发布，前台展示。 |
 | `workflowStatus: archived` | 归档，不作为公开文章展示。 |
-| `locked: true` | 文章页显示锁定状态。 |
+| `locked: true` | 公开页面保留文章标题和摘要，访客无法读取正文。 |
 | `pinned: true` | 文章列表优先展示。 |
 
 后台文章编辑器会写入同一套 Markdown 文件，建议生产环境为内容仓库做好版本控制或备份。
@@ -662,6 +653,7 @@ pnpm dev
 | `pnpm dev` | 启动开发服务。 |
 | `pnpm build` | 构建生产产物。 |
 | `pnpm preview` | 本地预览生产产物。 |
+| `pnpm typecheck` | 检查 Nuxt 前台、服务端和共享类型。 |
 | `pnpm generate` | 生成静态产物。 |
 | `pnpm comments:pull` | 拉取 Waline 官方镜像。 |
 | `pnpm comments:up` | 启动 Waline 与 PostgreSQL。 |

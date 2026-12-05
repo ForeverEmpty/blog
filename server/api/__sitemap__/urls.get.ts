@@ -2,8 +2,7 @@ import type { SitemapUrlInput } from '#sitemap/types'
 
 export default defineSitemapEventHandler(async () => {
   const now = new Date().toISOString()
-  const articles = await readArticles()
-  const publishedArticles = articles.filter(isArticlePublic)
+  const articles = await readPublicArticles()
 
   return [
     { loc: '/', lastmod: now, changefreq: 'daily', priority: 1 },
@@ -13,7 +12,7 @@ export default defineSitemapEventHandler(async () => {
     { loc: '/friends', lastmod: now, changefreq: 'weekly', priority: 0.5 },
     { loc: '/subscribe', lastmod: now, changefreq: 'weekly', priority: 0.5 },
     { loc: '/about', lastmod: now, changefreq: 'monthly', priority: 0.6 },
-    ...publishedArticles.map((article) => ({
+    ...articles.filter(canReadArticleBody).map<SitemapUrlInput>((article) => ({
       loc: article.path,
       lastmod: articleUpdatedDate(article),
       changefreq: 'monthly' as const,

@@ -1,26 +1,15 @@
 <script setup lang="ts">
 import { dailyQuote as fallbackDailyQuote, getDailyQuote } from "@/config/dailyQuote";
 import type { ProjectListEntry } from "~/types/project";
+import type { PublicArticleListItem } from "~~/server/utils/publicArticles";
 
 const appConfig = useAppConfig();
 
-const { data: dailyQuote } = await useAsyncData("daily-quote", getDailyQuote, {
-  default: () => fallbackDailyQuote,
-});
-
-const { data: articles } = await useAsyncData("home-blog-list", () =>
-  $fetch("/api/blog"),
-  {
-    default: () => [],
-  },
-);
-
-const { data: projectItems } = await useAsyncData("home-project-list", () =>
-  $fetch<ProjectListEntry[]>("/api/projects"),
-  {
-    default: () => [],
-  },
-);
+const [{ data: dailyQuote }, { data: articles }, { data: projectItems }] = await Promise.all([
+  useAsyncData("daily-quote", getDailyQuote, { default: () => fallbackDailyQuote }),
+  useAsyncData("home-blog-list", () => $fetch<PublicArticleListItem[]>("/api/blog"), { default: () => [] }),
+  useAsyncData("home-project-list", () => $fetch<ProjectListEntry[]>("/api/projects"), { default: () => [] }),
+]);
 
 const projects = computed(() => projectItems.value.slice(0, 3));
 const homeArticles = computed(() => sortArticles(articles.value).filter(isPublicArticle).slice(0, 3));

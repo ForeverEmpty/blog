@@ -59,7 +59,7 @@ export default defineEventHandler(async (event) => {
 
   const article = (await readArticles()).find((item) => item.slug === slug)
 
-  if (!article || !isArticlePublic(article) || article.locked) {
+  if (!article || !canReadArticleBody(article)) {
     throw createError({
       statusCode: 404,
       statusMessage: 'Article not found'

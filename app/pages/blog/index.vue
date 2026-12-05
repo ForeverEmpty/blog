@@ -1,41 +1,24 @@
 <script setup lang="ts">
-const appConfig = useAppConfig();
-const route = useRoute();
-const router = useRouter();
-const { searchContentItems } = useArticleSearch();
+import { searchFilterExpression, useListQuery } from "~/composables/useListQuery";
+import type { PublicArticleListItem } from "~~/server/utils/publicArticles";
 
-const { data: articles } = await useAsyncData("blog-list", () =>
-  $fetch("/api/blog?search=1"),
+const appConfig = useAppConfig();
+const { searchContentItems } = useArticleSearch();
+const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, clearFilters, paginate } = useListQuery();
+const articleListPath = computed(() => freeSearchQuery.value ? "/api/blog?search=1" : "/api/blog");
+
+const { data: articles } = await useAsyncData(() => `blog-list:${articleListPath.value}`, () =>
+  $fetch<PublicArticleListItem[]>(articleListPath.value),
   {
     default: () => [],
   },
 );
 
-const sortedArticles = computed(() => sortArticles(articles.value));
-const publicArticles = computed(() => (
-  sortedArticles.value
-    .filter(isPublicArticle)
-    .map(withContentSearchText)
-));
-const queryValueList = (value: unknown) => (
-  Array.isArray(value) ? value : [value]
-).filter((item): item is string => typeof item === "string" && item.trim().length > 0);
-
-const quoteSearchValue = (value: string) => `"${value.replaceAll('"', '\\"')}"`;
-
-const selectedCategories = computed(() => queryValueList(route.query.category));
-const selectedTags = computed(() => [
-  ...queryValueList(route.query.tag),
-  ...queryValueList(route.query.tags),
-]);
-const freeSearchQuery = computed(() => [
-  ...queryValueList(route.query.q),
-  ...queryValueList(route.query.search),
-].join(" ").trim());
+const publicArticles = computed(() => sortArticles(articles.value).filter(isPublicArticle));
 const structuredSearchQuery = computed(() => [
   freeSearchQuery.value,
-  ...selectedCategories.value.map((category) => `category=${quoteSearchValue(category)}`),
-  ...selectedTags.value.map((tag) => `tag=${quoteSearchValue(tag)}`),
+  ...selectedCategories.value.map((category) => searchFilterExpression("category", category)),
+  ...selectedTags.value.map((tag) => searchFilterExpression("tag", tag)),
 ].filter(Boolean).join(" "));
 const filteredArticles = computed(() => (
   structuredSearchQuery.value
@@ -43,43 +26,8 @@ const filteredArticles = computed(() => (
     : publicArticles.value
 ));
 const isFiltered = computed(() => structuredSearchQuery.value.length > 0);
-const articleCount = computed(() => filteredArticles.value.length);
 const pageSize = computed(() => appConfig.blogList.pageSize);
-const requestedPage = computed(() => {
-  const page = Number.parseInt(String(route.query.page || "1"), 10);
-
-  return Number.isFinite(page) ? page : 1;
-});
-const pageCount = computed(() => Math.max(1, Math.ceil(articleCount.value / pageSize.value)));
-const currentPage = computed(() => Math.min(Math.max(1, requestedPage.value), pageCount.value));
-const paginatedArticles = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value;
-
-  return filteredArticles.value.slice(start, start + pageSize.value);
-});
-const setPage = async (page: number) => {
-  const nextQuery = { ...route.query };
-
-  if (page <= 1) {
-    delete nextQuery.page;
-  } else {
-    nextQuery.page = String(page);
-  }
-
-  await router.push({ query: nextQuery });
-};
-const clearFilters = async () => {
-  const nextQuery = { ...route.query };
-
-  delete nextQuery.category;
-  delete nextQuery.tag;
-  delete nextQuery.tags;
-  delete nextQuery.q;
-  delete nextQuery.search;
-  delete nextQuery.page;
-
-  await router.push({ query: nextQuery });
-};
+const { count: articleCount, currentPage, pageCount, startIndex, pageItems: paginatedArticles, setPage } = paginate(filteredArticles, pageSize);
 
 useSiteSeo({
   title: appConfig.blogList.title,
@@ -169,7 +117,7 @@ useSiteSeo({
             v-if="filteredArticles.length > 0"
             :articles="paginatedArticles"
             label="文章列表"
-            :start-index="(currentPage - 1) * pageSize"
+            :start-index="startIndex"
             :search-query="structuredSearchQuery"
           />
 

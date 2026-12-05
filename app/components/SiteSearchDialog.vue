@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { searchFilterExpression } from '~/composables/useListQuery'
+
 type SiteSearchArticle = {
   path: string
   title: string
@@ -49,10 +51,13 @@ const props = defineProps<{
   open: boolean
   articles: SiteSearchArticle[]
   projects: SiteSearchProject[]
+  loading: boolean
+  loadError: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
+  retry: []
 }>()
 
 const query = ref('')
@@ -99,8 +104,6 @@ const resultSearchExcerpt = (item: SiteSearchResult) => (
     ? getSearchMatchExcerpt(item, query.value)
     : ''
 )
-
-const makeFilterExpression = (key: string, value: string) => `${key}="${value.replaceAll('"', '\\"')}"`
 
 const toggleFilterExpression = (expression: string) => {
   const current = query.value.trim()
@@ -240,7 +243,7 @@ watch(
                 :key="`category-${category}`"
                 type="button"
                 class="inline-flex min-h-8 items-center gap-1 border border-line px-(--space-1) text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                @click="toggleFilterExpression(makeFilterExpression('category', category))"
+                @click="toggleFilterExpression(searchFilterExpression('category', category))"
               >
                 {{ category }}
               </button>
@@ -249,7 +252,7 @@ watch(
                 :key="`tag-${tag}`"
                 type="button"
                 class="inline-flex min-h-8 items-center gap-1 border border-line px-(--space-1) text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                @click="toggleFilterExpression(makeFilterExpression('tag', tag))"
+                @click="toggleFilterExpression(searchFilterExpression('tag', tag))"
               >
                 #{{ tag }}
               </button>
@@ -331,7 +334,12 @@ watch(
               <Icon name="lucide:arrow-up-right" mode="svg" class="h-5 w-5 text-muted transition-colors duration-200 group-hover:text-paper max-[760px]:hidden" :class="activeIndex === index ? 'text-paper' : ''" aria-hidden="true" />
             </article>
 
-            <div v-if="visibleResults.length === 0" class="grid min-h-44 place-items-center border-b border-line text-muted">
+            <p v-if="loading" class="m-0 p-(--space-2) text-sm text-muted" role="status">正在加载搜索数据…</p>
+            <div v-else-if="loadError" class="flex flex-wrap items-center gap-2 p-(--space-2) text-sm text-muted" role="status">
+              部分搜索数据加载失败。
+              <AppButton size="sm" @click="emit('retry')">重试</AppButton>
+            </div>
+            <div v-else-if="visibleResults.length === 0" class="grid min-h-44 place-items-center border-b border-line text-muted">
               <p class="m-0 text-lg font-bold">
                 没有匹配结果。
               </p>

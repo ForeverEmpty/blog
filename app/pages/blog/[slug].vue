@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { PublicArticleDetail } from "~~/server/utils/publicArticles";
+import { writeClipboardText } from "~/utils/clipboard";
+import type { PublicArticleDetail, PublicArticleListItem } from "~~/server/utils/publicArticles";
 
 const appConfig = useAppConfig();
 const route = useRoute();
@@ -17,7 +18,7 @@ const { data: article, pending: articlePending, error: articleError } = await us
   },
 );
 const { data: articleSiblings } = useLazyAsyncData("blog-siblings", () =>
-  $fetch("/api/blog"),
+  $fetch<PublicArticleListItem[]>("/api/blog"),
   {
     default: () => [],
     deep: false,
@@ -105,20 +106,6 @@ const copyMarkdownLabel = computed(() => {
 
   return "复制全文 Markdown";
 });
-const writeClipboardText = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.setAttribute("readonly", "");
-    textarea.className = "fixed left-[-9999px] top-0";
-    document.body.append(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    textarea.remove();
-  }
-};
 const resetCopyMarkdownStatus = () => {
   if (copyMarkdownTimer) {
     window.clearTimeout(copyMarkdownTimer);

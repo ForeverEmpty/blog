@@ -20,11 +20,10 @@ const props = withDefaults(
   }
 )
 
-const copied = ref(false)
+const { status: copyStatus, icon: copyIcon, copy } = useCodeCopy()
 const preElement = ref<HTMLPreElement>()
 const codeBlockId = useId()
 const collapsedLineThreshold = 18
-let copiedTimer: number | undefined
 
 const codeLabel = computed(() => props.filename || props.language || 'code')
 const codeLineCount = computed(() => Math.max(1, props.code.replace(/\n$/, '').split('\n').length))
@@ -61,42 +60,8 @@ const toggleFold = () => {
   isFolded.value = !isFolded.value
 }
 
-const copyCode = async () => {
-  const codeText = props.code || preElement.value?.innerText || ''
-
-  if (!import.meta.client || !codeText) {
-    return
-  }
-
-  try {
-    await navigator.clipboard.writeText(codeText)
-  } catch {
-    const textarea = document.createElement('textarea')
-    textarea.value = codeText
-    textarea.setAttribute('readonly', '')
-    textarea.className = 'fixed left-[-9999px] top-0'
-    document.body.append(textarea)
-    textarea.select()
-    document.execCommand('copy')
-    textarea.remove()
-  }
-
-  copied.value = true
-
-  if (copiedTimer) {
-    window.clearTimeout(copiedTimer)
-  }
-
-  copiedTimer = window.setTimeout(() => {
-    copied.value = false
-  }, 1400)
-}
-
-onBeforeUnmount(() => {
-  if (copiedTimer) {
-    window.clearTimeout(copiedTimer)
-  }
-})
+const copyCode = () => copy(props.code || preElement.value?.innerText || '')
+const copyLabel = computed(() => ({ idle: '复制代码', copied: '代码已复制', error: '复制失败' })[copyStatus.value])
 </script>
 
 <template>
@@ -112,11 +77,11 @@ onBeforeUnmount(() => {
         class="border-l border-line!"
         variant="icon"
         size="lg"
-        :aria-label="copied ? '代码已复制' : '复制代码'"
+        :aria-label="copyLabel"
         @click="copyCode"
       >
         <Icon
-          :name="copied ? 'lucide:check' : 'lucide:copy'"
+          :name="copyIcon"
           mode="svg"
           class="h-4 w-4 pointer-events-none"
         />

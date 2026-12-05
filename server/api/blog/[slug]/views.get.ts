@@ -1,6 +1,10 @@
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug') || ''
-  const article = (await readArticles()).find((item) => item.slug === slug)
+  assertSafeSlug(slug)
+  const article = await readArticle(slug).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+    return null
+  })
 
   if (!article || !isArticlePublic(article)) {
     throw createError({
@@ -9,10 +13,5 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const storedViews = await getArticleViewCount(slug)
-
-  return {
-    slug,
-    views: Math.max(article.views, storedViews)
-  }
+  return { slug, views: article.views }
 })

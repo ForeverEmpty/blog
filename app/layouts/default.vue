@@ -1,14 +1,6 @@
 <script setup lang="ts">
-type LayoutSearchProject = {
-  id?: string
-  name: string
-  description: string
-  status: string
-  category: string
-  sourceUrl: string
-  launchUrl: string
-  tags: string[]
-}
+import type { ProjectListEntry } from '~/types/project'
+import type { PublicArticleListItem } from '~~/server/utils/publicArticles'
 
 type LayoutNotification = {
   id: string
@@ -22,54 +14,47 @@ type LayoutNotification = {
   enabled?: boolean
 }
 
-type LayoutCalendarArticle = {
-  path: string
-  title: string
-  date: string
-}
-
 const appConfig = useAppConfig()
 const { isActiveNavigation } = useActiveNavigation()
 const searchOpen = ref(false)
 
-const { data: siteSearchArticles } = await useAsyncData('site-search-articles', () =>
-  $fetch('/api/blog?search=1'),
-  {
-    default: () => []
-  }
-)
+const { data: siteSearchArticles, status: articleSearchStatus, execute: loadSearchArticles } = useFetch<PublicArticleListItem[]>('/api/blog?search=1', {
+  key: 'site-search-articles',
+  server: false,
+  immediate: false,
+  default: () => []
+})
 const sortedSiteSearchArticles = computed(() => (
-  sortArticles(siteSearchArticles.value)
-    .filter(isPublicArticle)
-    .map(withContentSearchText)
+  sortArticles(siteSearchArticles.value).filter(isPublicArticle)
 ))
-const { data: siteCalendarArticles } = await useAsyncData('site-calendar-articles', () =>
-  $fetch<LayoutCalendarArticle[]>('/api/blog/activity'),
-  {
-    default: () => []
+const { data: siteSearchProjects, status: projectSearchStatus, execute: loadSearchProjects } = useFetch<ProjectListEntry[]>('/api/projects', {
+  key: 'site-search-projects',
+  server: false,
+  immediate: false,
+  default: () => appConfig.projects.items ?? []
+})
+const searchLoading = computed(() => articleSearchStatus.value === 'pending' || projectSearchStatus.value === 'pending')
+const searchLoadError = computed(() => articleSearchStatus.value === 'error' || projectSearchStatus.value === 'error')
+
+const loadSearchData = () => {
+  if (articleSearchStatus.value === 'idle' || articleSearchStatus.value === 'error') {
+    void loadSearchArticles()
   }
-)
-const controlPanelArticles = computed(() => (
-  siteCalendarArticles.value.length > 0
-    ? siteCalendarArticles.value
-    : sortedSiteSearchArticles.value.map((article) => ({
-        path: article.path,
-        title: article.title,
-        date: article.date
-      }))
-))
-const { data: siteSearchProjects } = await useAsyncData('site-search-projects', () =>
-  $fetch<LayoutSearchProject[]>('/api/projects'),
-  {
-    default: () => appConfig.projects.items ?? []
+  if (projectSearchStatus.value === 'idle' || projectSearchStatus.value === 'error') {
+    void loadSearchProjects()
   }
-)
-const { data: siteNotifications } = await useAsyncData('site-notifications', () =>
-  $fetch<LayoutNotification[]>('/api/notifications'),
-  {
-    default: () => []
-  }
-)
+}
+
+const openSearch = () => {
+  searchOpen.value = true
+  loadSearchData()
+}
+
+const { data: siteNotifications } = useLazyFetch<LayoutNotification[]>('/api/notifications', {
+  key: 'site-notifications',
+  server: false,
+  default: () => []
+})
 </script>
 
 <template>
@@ -108,14 +93,13 @@ const { data: siteNotifications } = await useAsyncData('site-notifications', () 
           class="justify-self-end"
           variant="icon"
           aria-label="打开搜索"
-          @click="searchOpen = true"
+          @click="openSearch"
         >
           <Icon name="lucide:search" mode="svg" class="h-5 w-5" aria-hidden="true" />
         </AppButton>
         <ThemeModeToggle class="justify-self-end" />
         <SiteControlPanel
           :notifications="siteNotifications"
-          :articles="controlPanelArticles"
           :admin-href="appConfig.navigation.admin.href"
           :admin-label="appConfig.navigation.admin.label"
           :admin-active="isActiveNavigation(appConfig.navigation.admin.href)"
@@ -129,7 +113,10 @@ const { data: siteNotifications } = await useAsyncData('site-notifications', () 
       :open="searchOpen"
       :articles="sortedSiteSearchArticles"
       :projects="siteSearchProjects"
+      :loading="searchLoading"
+      :load-error="searchLoadError"
       @close="searchOpen = false"
+      @retry="loadSearchData"
     />
 
     <slot />

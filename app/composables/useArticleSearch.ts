@@ -270,17 +270,15 @@ const searchableContentText = (item: SearchableContentItem) => [
   item.path,
   item.launchUrl,
   item.sourceUrl,
-  item.markdown,
-  item.contentText,
-  getContentSearchText(item.body),
+  searchableBodyText(item),
   ...(item.tags || [])
 ].map(normalizeSearchValue).join(' ')
 
-const articleContentText = (article: SearchableArticle) => [
-  article.markdown,
-  article.contentText,
-  getContentSearchText(article.body)
-].map(normalizeSearchValue).join(' ')
+const searchableBodyText = (item: SearchableArticle) => (
+  item.contentText || item.markdown || getContentSearchText(item.body)
+)
+
+const articleContentText = (article: SearchableArticle) => normalizeSearchValue(searchableBodyText(article))
 
 const contentMatchesStructuredFilters = (item: SearchableContentItem, filters: ArticleSearchFilters) => (
   (filters.types.length === 0 || filters.types.includes(itemType(item))) &&
@@ -325,11 +323,7 @@ const getSearchHighlightTerms = (input: string) => {
 
 const getSearchMatchExcerpt = (item: SearchableContentItem, input: string, maxLength = 128) => {
   const terms = getSearchHighlightTerms(input).map(normalizeSearchValue).filter(Boolean)
-  const text = [
-    item.contentText,
-    item.markdown,
-    getContentSearchText(item.body)
-  ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0).join(' ')
+  const text = searchableBodyText(item)
     .replace(/\s+/g, ' ')
     .trim()
 

@@ -18,9 +18,8 @@ type CodeFile = {
 
 const slots = useSlots()
 const activeIndex = ref(0)
-const copied = ref(false)
+const { status: copyStatus, icon: copyIcon, copy, reset: resetCopy } = useCodeCopy()
 const groupElement = ref<HTMLElement>()
-let copiedTimer: number | undefined
 
 const RenderCodeFile = defineComponent({
   name: 'RenderCodeFile',
@@ -87,45 +86,15 @@ const activeFile = computed(() => files.value[selectedIndex.value])
 
 const setActiveFile = (index: number) => {
   activeIndex.value = index
-  copied.value = false
+  resetCopy()
 }
 
-const copyActiveCode = async () => {
-  const codeText = activeFile.value?.code || groupElement.value?.querySelector('pre')?.innerText || ''
-
-  if (!import.meta.client || !codeText) {
-    return
-  }
-
-  try {
-    await navigator.clipboard.writeText(codeText)
-  } catch {
-    const textarea = document.createElement('textarea')
-    textarea.value = codeText
-    textarea.setAttribute('readonly', '')
-    textarea.className = 'fixed left-[-9999px] top-0'
-    document.body.append(textarea)
-    textarea.select()
-    document.execCommand('copy')
-    textarea.remove()
-  }
-
-  copied.value = true
-
-  if (copiedTimer) {
-    window.clearTimeout(copiedTimer)
-  }
-
-  copiedTimer = window.setTimeout(() => {
-    copied.value = false
-  }, 1400)
-}
-
-onBeforeUnmount(() => {
-  if (copiedTimer) {
-    window.clearTimeout(copiedTimer)
-  }
-})
+const copyActiveCode = () => copy(activeFile.value?.code || groupElement.value?.querySelector('pre')?.innerText || '')
+const copyLabel = computed(() => ({
+  idle: `复制 ${activeFile.value?.label || '代码'}`,
+  copied: '代码已复制',
+  error: '复制失败'
+})[copyStatus.value])
 </script>
 
 <template>
@@ -167,11 +136,11 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="grid min-h-12 w-12 place-items-center border-l border-line bg-transparent text-muted! transition-colors duration-200 hover:bg-code-surface hover:text-code-text! focus-visible:bg-code-surface focus-visible:text-code-text! focus-visible:outline-none"
-        :aria-label="copied ? '代码已复制' : `复制 ${activeFile?.label}`"
+        :aria-label="copyLabel"
         @click="copyActiveCode"
       >
         <Icon
-          :name="copied ? 'lucide:check' : 'lucide:copy'"
+          :name="copyIcon"
           mode="svg"
           class="h-4 w-4 pointer-events-none"
         />

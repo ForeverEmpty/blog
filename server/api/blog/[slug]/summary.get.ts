@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import type { H3Event } from "h3";
 import type { AiSummarySettings, ArticleSummary } from "~~/shared/types/aiSummary";
-import { articleFilePath, isArticlePublic, parseArticleMarkdown } from "../../../utils/adminStorage";
 import { readAiSummarySettings } from "../../../utils/aiSummarySettings";
+import { readReadableArticleSource } from "../../../utils/publicArticles";
 
 type StoredSummary = Omit<ArticleSummary, "cached"> & {
   contentHash: string;
@@ -16,19 +15,6 @@ type ChatCompletionResponse = {
       content?: string;
     };
   }>;
-};
-
-const readArticleMarkdown = async (slug: string) => {
-  const markdownPath = articleFilePath(slug);
-
-  try {
-    return await readFile(markdownPath, "utf8");
-  } catch {
-    throw createError({
-      statusCode: 404,
-      statusMessage: "Article Markdown Not Found",
-    });
-  }
 };
 
 const summaryHash = (input: string) => (
@@ -163,17 +149,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const slug = getRouterParam(event, "slug") || "";
-  const markdown = await readArticleMarkdown(slug);
-  const article = parseArticleMarkdown(markdown, slug);
-
-  if (!isArticlePublic(article) || article.locked) {
-    throw createError({
-      statusCode: 404,
-      statusMessage: "Article Markdown Not Found",
-    });
-  }
-
-  const contentHash = summaryHash(markdown);
+  const { raw, article } = await readReadableArticleSource(slug);
+  const contentHash = summaryHash(raw);
   const cacheKey = `${slug}/${contentHash}-${summaryHash(generationSettingsKey(settings))}`;
   const storage = useStorage("aiSummary");
   const cached = await storage.getItem<StoredSummary>(cacheKey);

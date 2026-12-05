@@ -1,4 +1,4 @@
-import { isArticlePublic } from './adminStorage'
+import { canReadArticleBody } from './adminStorage'
 import type { AdminArticle } from './adminStorage'
 
 type FeedAuthor = {
@@ -81,11 +81,11 @@ export const getPublishedFeedArticles = async () => {
   const articles = await readArticles()
 
   return articles
-    .filter((article) => isArticlePublic(article) && article.locked !== true)
+    .filter(canReadArticleBody)
     .sort((a, b) => b.date.localeCompare(a.date))
 }
 
-export const articleUpdatedDate = (article: AdminArticle) => {
+export const articleUpdatedDate = (article: Pick<AdminArticle, 'date'>) => {
   const timestamp = Date.parse(article.date)
 
   return Number.isNaN(timestamp)
