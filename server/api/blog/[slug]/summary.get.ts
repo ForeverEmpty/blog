@@ -1,23 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
 import type { H3Event } from "h3";
+import type { AiSummarySettings, ArticleSummary } from "~~/shared/types/aiSummary";
+import { articleFilePath, isArticlePublic, parseArticleMarkdown } from "../../../utils/adminStorage";
+import { readAiSummarySettings } from "../../../utils/aiSummarySettings";
 
-type AiSummaryConfig = {
-  enabled?: boolean;
-  endpoint?: string;
-  model?: string;
-  temperature?: number;
-  maxTokens?: number;
-};
-
-type ArticleSummary = {
-  overview: string;
-  points: string[];
-  sections: string[];
+type StoredSummary = Omit<ArticleSummary, "cached"> & {
   contentHash: string;
-  generatedAt: string;
 };
+type GeneratedSummary = Pick<ArticleSummary, "paragraphs" | "sections">;
 
 type ChatCompletionResponse = {
   choices?: Array<{
@@ -28,23 +19,7 @@ type ChatCompletionResponse = {
 };
 
 const readArticleMarkdown = async (slug: string) => {
-  if (!/^[a-z0-9-]+$/i.test(slug)) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: "Invalid article slug",
-    });
-  }
-
-  const contentDir = resolve(process.cwd(), "content", "blog");
-  const markdownPath = resolve(join(contentDir, `${slug}.md`));
-  const relativeMarkdownPath = relative(contentDir, markdownPath);
-
-  if (relativeMarkdownPath.startsWith("..") || isAbsolute(relativeMarkdownPath)) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: "Invalid article path",
-    });
-  }
+  const markdownPath = articleFilePath(slug);
 
   try {
     return await readFile(markdownPath, "utf8");
@@ -56,25 +31,13 @@ const readArticleMarkdown = async (slug: string) => {
   }
 };
 
-const markdownHash = (markdown: string) => (
-  createHash("sha256").update(markdown).digest("hex").slice(0, 24)
+const summaryHash = (input: string) => (
+  createHash("sha256").update(input).digest("hex").slice(0, 24)
 );
 
-const parseFrontmatter = (markdown: string) => {
-  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  const frontmatter = match?.[1] || "";
-  const body = match ? markdown.slice(match[0].length) : markdown;
-  const field = (name: string) => {
-    const fieldMatch = frontmatter.match(new RegExp(`^${name}:\\s*(.+)$`, "m"));
-    return fieldMatch?.[1]?.trim().replace(/^["']|["']$/g, "") || "";
-  };
-
-  return {
-    title: field("title"),
-    description: field("description"),
-    body,
-  };
-};
+const generationSettingsKey = ({ endpoint, model, temperature, maxTokens }: AiSummarySettings) => (
+  JSON.stringify(["paragraphs-v1", endpoint, model, temperature, maxTokens])
+);
 
 const headingTexts = (body: string) => (
   [...body.matchAll(/^#{2,3}\s+(.+)$/gm)]
@@ -83,28 +46,27 @@ const headingTexts = (body: string) => (
     .slice(0, 5)
 );
 
-const parseSummaryJson = (content: string): Omit<ArticleSummary, "contentHash" | "generatedAt"> => {
+const summaryTextEntries = (value: unknown): string[] => (
+  Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim()).filter(Boolean)
+    : []
+);
+
+const parseSummaryJson = (content: string): GeneratedSummary => {
   const jsonText = content
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "");
-  const parsed = JSON.parse(jsonText) as Partial<ArticleSummary>;
-  const overview = typeof parsed.overview === "string" ? parsed.overview.trim() : "";
-  const points = Array.isArray(parsed.points)
-    ? parsed.points.filter((point): point is string => typeof point === "string").map((point) => point.trim()).filter(Boolean)
-    : [];
-  const sections = Array.isArray(parsed.sections)
-    ? parsed.sections.filter((section): section is string => typeof section === "string").map((section) => section.trim()).filter(Boolean)
-    : [];
+  const parsed = JSON.parse(jsonText) as Partial<GeneratedSummary> | null;
+  const paragraphs = summaryTextEntries(parsed?.paragraphs);
 
-  if (!overview || !points.length) {
+  if (!paragraphs.length) {
     throw new Error("Invalid AI summary JSON");
   }
 
   return {
-    overview,
-    points: points.slice(0, 4),
-    sections: sections.slice(0, 5),
+    paragraphs,
+    sections: summaryTextEntries(parsed?.sections).slice(0, 5),
   };
 };
 
@@ -120,19 +82,25 @@ const generateSummary = async ({
   title: string;
   description: string;
   sections: string[];
-  config: Required<Pick<AiSummaryConfig, "endpoint" | "model" | "temperature" | "maxTokens">>;
+  config: AiSummarySettings;
   apiKey: string;
 }) => {
+  const isOpenAi = new URL(config.endpoint).hostname === "api.openai.com";
+  const isGpt55 = /^gpt-5\.5(?:-\d{4}-\d{2}-\d{2})?$/.test(config.model);
   const response = await $fetch<ChatCompletionResponse>(config.endpoint, {
     method: "POST",
+    redirect: "error",
+    retry: 0,
+    timeout: 30_000,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: {
       model: config.model,
-      temperature: config.temperature,
-      max_tokens: config.maxTokens,
+      temperature: config.temperature ?? undefined,
+      ...(isOpenAi ? { max_completion_tokens: config.maxTokens } : { max_tokens: config.maxTokens }),
+      ...(isOpenAi && isGpt55 ? { reasoning_effort: "none" } : {}),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -140,9 +108,10 @@ const generateSummary = async ({
           content: [
             "你是一个中文博客文章摘要助手。",
             "只根据用户提供的 Markdown 内容总结，不添加文章没有出现的信息。",
-            "输出严格 JSON，不要 Markdown，不要代码块。",
-            "JSON 格式：{\"overview\":\"一句话总览\",\"points\":[\"要点1\",\"要点2\",\"要点3\"],\"sections\":[\"章节1\",\"章节2\"]}",
-            "overview 不超过 90 个中文字符；points 3 到 4 条，每条不超过 80 个中文字符；sections 最多 5 个。",
+            "用完整句子写成自然段。短文用一段，内容较多时按主题分段，段落之间自然衔接。",
+            "总结正文只写连贯的纯文本，不使用小标题、条目编号、项目符号或 Markdown。",
+            "输出严格 JSON，不要代码块。格式：{\"paragraphs\":[\"第一个完整段落\",\"另一个完整段落\"],\"sections\":[\"文章章节\"]}。",
+            "正文篇幅根据文章调整，整体以 320 个中文字符以内为宜。sections 最多 5 个。",
           ].join("\n"),
         },
         {
@@ -166,7 +135,7 @@ const generateSummary = async ({
   return parseSummaryJson(content);
 };
 
-const writeAiSummaryFailureLog = async (event: H3Event, slug: string, message: string, error?: unknown) => {
+const writeAiSummaryFailureLog = async (event: H3Event, slug: string, message: string, upstreamStatus?: number) => {
   await createAdminNotificationEvent(event, {
     source: "ai.summary.error",
     title: `AI 摘要失败：${slug || "unknown"}`,
@@ -177,16 +146,16 @@ const writeAiSummaryFailureLog = async (event: H3Event, slug: string, message: s
     targetId: slug || "unknown",
     payload: {
       slug,
-      error: error instanceof Error ? error.message : String(error || ""),
+      upstreamStatus,
     },
   }).catch(() => {});
 };
 
 export default defineEventHandler(async (event) => {
-  const appConfig = useAppConfig();
-  const aiSummary = (appConfig.aiSummary || {}) as AiSummaryConfig;
+  setHeader(event, "cache-control", "no-store");
+  const { settings, apiKey } = await readAiSummarySettings(event);
 
-  if (!aiSummary.enabled) {
+  if (!settings.enabled) {
     throw createError({
       statusCode: 404,
       statusMessage: "AI summary is disabled",
@@ -195,32 +164,28 @@ export default defineEventHandler(async (event) => {
 
   const slug = getRouterParam(event, "slug") || "";
   const markdown = await readArticleMarkdown(slug);
-  const article = await readArticle(slug);
+  const article = parseArticleMarkdown(markdown, slug);
 
-  if (!isArticlePublic(article)) {
+  if (!isArticlePublic(article) || article.locked) {
     throw createError({
       statusCode: 404,
       statusMessage: "Article Markdown Not Found",
     });
   }
 
-  const contentHash = markdownHash(markdown);
-  const cacheKey = `${slug}/${contentHash}`;
+  const contentHash = summaryHash(markdown);
+  const cacheKey = `${slug}/${contentHash}-${summaryHash(generationSettingsKey(settings))}`;
   const storage = useStorage("aiSummary");
-  const cached = await storage.getItem<ArticleSummary>(cacheKey);
+  const cached = await storage.getItem<StoredSummary>(cacheKey);
 
   if (cached?.contentHash === contentHash) {
     return {
-      overview: cached.overview,
-      points: cached.points,
+      paragraphs: cached.paragraphs,
       sections: cached.sections,
       cached: true,
       generatedAt: cached.generatedAt,
-    };
+    } satisfies ArticleSummary;
   }
-
-  const runtimeConfig = useRuntimeConfig(event);
-  const apiKey = runtimeConfig.aiSummaryApiKey;
 
   if (!apiKey) {
     await writeAiSummaryFailureLog(event, slug, "AI 摘要失败：未配置 API Key");
@@ -231,34 +196,26 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const { title, description, body } = parseFrontmatter(markdown);
-  const sections = headingTexts(body);
-  const endpoint = runtimeConfig.aiSummaryEndpoint || aiSummary.endpoint || "https://api.openai.com/v1/chat/completions";
-  const model = aiSummary.model || "gpt-4o-mini";
-  const temperature = typeof aiSummary.temperature === "number" ? aiSummary.temperature : 0.2;
-  const maxTokens = typeof aiSummary.maxTokens === "number" ? aiSummary.maxTokens : 700;
-  let generated: Omit<ArticleSummary, "contentHash" | "generatedAt">;
+  const { title, description } = article;
+  const sections = headingTexts(article.markdown);
+  let generated: GeneratedSummary;
 
   try {
     generated = await generateSummary({
-      markdown,
+      markdown: article.markdown,
       title,
       description,
       sections,
-      config: {
-        endpoint,
-        model,
-        temperature,
-        maxTokens,
-      },
+      config: settings,
       apiKey,
     });
   } catch (error) {
-    await writeAiSummaryFailureLog(event, slug, "AI 摘要失败：接口返回异常或内容无法解析", error);
-    throw error;
+    const upstreamStatus = (error as { statusCode?: number } | null)?.statusCode;
+    await writeAiSummaryFailureLog(event, slug, "AI 摘要失败：接口返回异常或内容无法解析", upstreamStatus);
+    throw createError({ statusCode: 502, statusMessage: "AI summary provider request failed" });
   }
 
-  const summary: ArticleSummary = {
+  const summary: StoredSummary = {
     ...generated,
     contentHash,
     generatedAt: new Date().toISOString(),
@@ -267,10 +224,9 @@ export default defineEventHandler(async (event) => {
   await storage.setItem(cacheKey, summary);
 
   return {
-    overview: summary.overview,
-    points: summary.points,
+    paragraphs: summary.paragraphs,
     sections: summary.sections,
     cached: false,
     generatedAt: summary.generatedAt,
-  };
+  } satisfies ArticleSummary;
 });

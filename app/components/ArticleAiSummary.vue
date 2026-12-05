@@ -1,50 +1,53 @@
 <script setup lang="ts">
-type ArticleSummary = {
-  overview: string
-  points: string[]
-  sections: string[]
-  cached: boolean
-  generatedAt: string
-}
+import type { ArticleSummary } from '~~/shared/types/aiSummary'
 
 const props = defineProps<{
   slug: string
 }>()
 
-const appConfig = useAppConfig()
 const visibleSummaryCharacters = ref(0)
 const isTypingSummary = ref(false)
+const summaryAbortController = new AbortController()
+let loadFrame: number | undefined
 let typewriterFrame: number | undefined
 let typewriterStartedAt = 0
 
-const { data, pending, error, refresh } = useFetch<ArticleSummary>(
-  () => `/api/blog/${encodeURIComponent(props.slug)}/summary`,
+const { data, status, error, execute } = useFetch<ArticleSummary>(
+  `/api/blog/${encodeURIComponent(props.slug)}/summary`,
   {
-    immediate: appConfig.aiSummary.enabled,
     key: `article-ai-summary-${props.slug}`,
-    lazy: true,
+    immediate: false,
     server: false,
+    retry: 0,
+    timeout: 35_000,
   }
 )
+const pending = computed(() => status.value === 'idle' || status.value === 'pending')
+const refresh = () => execute({ signal: summaryAbortController.signal, dedupe: 'defer' })
 
-const summarySegments = computed(() => {
-  if (!data.value) {
-    return []
-  }
+const summaryParagraphs = computed(() => {
+  let start = 0
 
-  return [data.value.overview, ...data.value.points].filter(Boolean)
+  return (data.value?.paragraphs ?? []).map((text) => {
+    const characters = Array.from(text)
+    const end = start + characters.length
+    const paragraph = { text, characters, start, end }
+    start = end
+    return paragraph
+  })
 })
 
-const fullSummaryLength = computed(() => (
-  summarySegments.value.reduce((total, segment) => total + Array.from(segment).length, 0) +
-  Math.max(0, summarySegments.value.length - 1)
-))
+const fullSummaryLength = computed(() => summaryParagraphs.value.at(-1)?.end ?? 0)
+const displayedParagraphs = computed(() => summaryParagraphs.value.map(({ text, characters, start, end }) => {
+  const visible = visibleSummaryCharacters.value
+  return {
+    text,
+    visibleText: characters.slice(0, Math.max(0, visible - start)).join(''),
+    hasStarted: visible >= start,
+    showCursor: isTypingSummary.value && visible >= start && visible < end,
+  }
+}))
 
-const fullSummaryLabel = computed(() => (
-  data.value
-    ? [data.value.overview, ...data.value.points].filter(Boolean).join(' ')
-    : ''
-))
 const summaryIsComplete = computed(() => (
   Boolean(data.value) &&
   fullSummaryLength.value > 0 &&
@@ -63,47 +66,6 @@ const cancelTypewriter = () => {
     typewriterFrame = undefined
   }
 }
-
-const segmentStart = (segmentIndex: number) => (
-  summarySegments.value
-    .slice(0, segmentIndex)
-    .reduce((total, item) => total + Array.from(item).length + 1, 0)
-)
-
-const segmentVisibleLength = (segmentIndex: number) => {
-  const segment = summarySegments.value[segmentIndex] || ''
-  const start = segmentStart(segmentIndex)
-
-  return Math.max(
-    0,
-    Math.min(visibleSummaryCharacters.value - start, Array.from(segment).length)
-  )
-}
-
-const segmentVisibleText = (segmentIndex: number) => {
-  const segment = summarySegments.value[segmentIndex] || ''
-  const visibleLength = Math.max(
-    0,
-    segmentVisibleLength(segmentIndex)
-  )
-
-  return Array.from(segment).slice(0, visibleLength).join('')
-}
-
-const activeSegmentIndex = computed(() => {
-  if (!isTypingSummary.value) {
-    return -1
-  }
-
-  const index = summarySegments.value.findIndex((segment, segmentIndex) => {
-    const start = segmentStart(segmentIndex)
-    const end = start + Array.from(segment).length
-
-    return visibleSummaryCharacters.value >= start && visibleSummaryCharacters.value <= end
-  })
-
-  return index === -1 ? summarySegments.value.length - 1 : index
-})
 
 const typeSummary = (timestamp: number) => {
   if (!typewriterStartedAt) {
@@ -153,18 +115,30 @@ watch(
 
 onMounted(() => {
   restartTypewriter()
+  // Give the browser a frame to paint the article before requesting its summary.
+  loadFrame = window.requestAnimationFrame(() => {
+    loadFrame = window.requestAnimationFrame(() => {
+      loadFrame = undefined
+      void refresh()
+    })
+  })
 })
 
 onBeforeUnmount(() => {
+  if (loadFrame !== undefined) {
+    window.cancelAnimationFrame(loadFrame)
+  }
+
+  summaryAbortController.abort()
   cancelTypewriter()
 })
 </script>
 
 <template>
   <section
-    v-if="appConfig.aiSummary.enabled"
     class="max-w-190 border border-line bg-code-surface"
     aria-labelledby="article-ai-summary-title"
+    :aria-busy="pending"
   >
     <div class="grid gap-(--space-2) p-(--space-3) max-[520px]:p-(--space-2)">
       <div class="flex flex-wrap items-start justify-between gap-(--space-2)">
@@ -207,6 +181,7 @@ onBeforeUnmount(() => {
       <div
         v-if="pending && !data"
         class="grid gap-(--space-1)"
+        aria-hidden="true"
       >
         <div class="h-4 w-3/4 animate-pulse bg-line" />
         <div class="h-4 w-full animate-pulse bg-line" />
@@ -216,6 +191,7 @@ onBeforeUnmount(() => {
       <div
         v-else-if="error"
         class="grid gap-(--space-1) text-[15px] leading-[1.7] text-muted"
+        role="status"
       >
         <p class="m-0">总结生成失败，可以稍后重试。</p>
       </div>
@@ -223,43 +199,23 @@ onBeforeUnmount(() => {
       <div
         v-else-if="data"
         class="grid gap-(--space-2)"
-        :aria-label="fullSummaryLabel"
       >
-        <p class="m-0 text-[17px] leading-[1.75] text-ink text-pretty">
-          {{ segmentVisibleText(0) }}
-          <span
-            v-if="activeSegmentIndex === 0"
-            class="ml-1 inline-block h-[1em] w-0.5 translate-y-[0.12em] bg-ink"
-            aria-hidden="true"
-          />
+        <p
+          v-for="(paragraph, index) in displayedParagraphs"
+          :key="index"
+          class="m-0 text-[17px] leading-[1.75] text-ink text-pretty"
+          :class="{ 'sr-only': !paragraph.hasStarted }"
+        >
+          <span v-if="isTypingSummary" class="sr-only">{{ paragraph.text }}</span>
+          <span :aria-hidden="isTypingSummary || undefined">
+            {{ paragraph.visibleText }}
+            <span
+              v-if="paragraph.showCursor"
+              class="ml-1 inline-block h-[1em] w-0.5 translate-y-[0.12em] bg-ink"
+              aria-hidden="true"
+            />
+          </span>
         </p>
-
-        <ul class="m-0 grid gap-(--space-1) p-0">
-          <template
-            v-for="(point, index) in data.points"
-            :key="point"
-          >
-            <li
-              v-if="segmentVisibleLength(index + 1) > 0 || activeSegmentIndex >= index + 1 || summaryIsComplete"
-              class="grid grid-cols-[auto_minmax(0,1fr)] gap-(--space-1) text-[15px] leading-[1.7] text-muted"
-            >
-              <Icon
-                name="lucide:corner-down-right"
-                mode="svg"
-                class="mt-[0.45em] h-4 w-4 text-quiet"
-                aria-hidden="true"
-              />
-              <span class="text-pretty">
-                {{ segmentVisibleText(index + 1) }}
-                <span
-                  v-if="activeSegmentIndex === index + 1"
-                  class="ml-1 inline-block h-[1em] w-0.5 translate-y-[0.12em] bg-ink"
-                  aria-hidden="true"
-                />
-              </span>
-            </li>
-          </template>
-        </ul>
 
         <div
           v-if="data.sections.length && summaryIsComplete"

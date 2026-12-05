@@ -5,7 +5,7 @@ export default defineAppConfig({
   site: {
     name: 'ChankoBlog',
     initials: 'CB',
-    description: '记录一些清醒的片刻，也收藏路过心上的风。',
+    description: '记录清醒的片刻，收藏喜悦的酸涩。',
     homeHref: '/',
     homeAriaLabel: 'ChankoBlog 首页',
     author: 'Chanko',
@@ -40,6 +40,7 @@ export default defineAppConfig({
   home: {
     eyebrow: 'No Longer Expecting / No Longer Relying',
     title: 'ChankoBlog',
+    description: 'ChankoBlog 是一个记录写作、思考、技术实践与个人项目的独立博客。',
     structureLink: {
       label: '查看文章',
       href: '#writing-index'
@@ -57,7 +58,7 @@ export default defineAppConfig({
     projectIndex: {
       words: ['项目', '工具', '部署', '源码'],
       title: '近期项目',
-      description: '从首页直接进入已上线的工具、实验和源码仓库。'
+      description: '已上线的工具、实验和源码仓库。'
     }
   },
   blogList: {
@@ -83,7 +84,7 @@ export default defineAppConfig({
     enabled: true,
     endpoint: 'https://api.openai.com/v1/chat/completions',
     model: 'gpt-5.5',
-    temperature: 0.2,
+    temperature: null as number | null,
     maxTokens: 700
   },
   admin: {
@@ -197,7 +198,7 @@ export default defineAppConfig({
   friends: {
     eyebrow: 'Friends',
     title: '友链',
-    description: '这里收藏长期阅读、互相访问和持续更新的站点。友链更像一张安静的地图，把分散的创作者连接起来。',
+    description: '这里收藏长期阅读、互相访问和持续更新的站点。',
     emptyKicker: 'Open List',
     emptyTitle: '欢迎交换友链。',
     emptyDescription: '如果你的站点保持原创、稳定访问，并愿意互相放置链接，可以通过关于页面联系我。',
@@ -225,7 +226,7 @@ export default defineAppConfig({
     items: []
   },
   footer: {
-    description: '记录一些清醒的片刻，也收藏路过心上的风。',
+    description: '记录清醒的片刻，收藏喜悦的酸涩。',
     homeAriaLabel: '回到 ChankoBlog 首页顶部',
     links: [
       { label: '首页', href: '/' },

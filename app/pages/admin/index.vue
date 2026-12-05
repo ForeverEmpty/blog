@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { adminPanels } from '~/config/adminPanels'
+import type { AdminAiSummarySettings, AdminAiSummarySettingsUpdate } from '~~/shared/types/aiSummary'
 import type {
   AdminPanel,
   AdminBackupPayload,
@@ -210,6 +211,11 @@ const adminFetch = async <T>(request: string, options?: AdminFetchOptions) => {
     throw error
   }
 }
+
+const loadAiSummarySettings = () => adminFetch<AdminAiSummarySettings>('/api/admin/ai-summary/settings')
+const saveAiSummarySettings = (body: AdminAiSummarySettingsUpdate) => (
+  adminFetch<AdminAiSummarySettings>('/api/admin/ai-summary/settings', { method: 'POST', body })
+)
 
 const { data: sourceArticles, refresh: refreshSourceArticles } = useAsyncData('admin-api-articles', () =>
   adminFetch<ManagedArticle[]>('/api/admin/articles'),
@@ -3288,6 +3294,12 @@ useSiteSeo({
         description: aboutDescription,
         markdown: aboutMarkdown
       }"
+    />
+
+    <LazyAdminAiSummaryPanel
+      v-if="activePanel === 'ai-summary' && adminPageReady"
+      :load-settings="loadAiSummarySettings"
+      :save-settings="saveAiSummarySettings"
     />
 
     <LazyAdminBackupPanel

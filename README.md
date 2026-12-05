@@ -482,20 +482,18 @@ WALINE_SECURE_DOMAINS=example.com,comments.example.com
 
 ## AI Summary
 
-AI 摘要由 `app.config.ts` 中的 `aiSummary` 控制，密钥从环境变量读取：
+进入「后台 → AI 总结」可启用或关闭文章总结，并设置完整的 Chat Completions 接口地址、API Key、模型、Temperature 和最大输出 Token。保存后，重新打开文章页即可看到开关效果，生成请求会使用最新配置。Temperature 留空时使用接口默认值。
+
+首次配置前，默认值来自 `app/app.config.ts` 和以下环境变量：
 
 ```bash
 AI_SUMMARY_API_KEY=replace-with-api-key
 AI_SUMMARY_ENDPOINT=https://api.openai.com/v1/chat/completions
 ```
 
-摘要会缓存到 Nitro storage：
+后台设置保存在服务端 `.data/ai-summary-settings.json`。编辑设置时，API Key 留空会保留当前密钥。移除后台保存的密钥后，接口的协议、域名和端口与默认地址一致时会使用环境变量中的密钥。后台接口只返回密钥的配置状态。
 
-```text
-.data/ai-summary
-```
-
-如果修改文章后需要重新生成摘要，可以清理对应缓存，或在后台触发重新生成逻辑。
+AI 总结按自然段展示，生成结果缓存于 `.data/ai-summary`。文章内容、生成参数或总结格式变化后，下次读取时会使用对应的缓存或重新生成。
 
 ## Notifications and Email
 

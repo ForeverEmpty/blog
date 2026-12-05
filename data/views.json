@@ -13,14 +13,15 @@
     }
   },
   "markdown-format-stress-test": {
-    "total": 13,
-    "updatedAt": "2026-06-03T09:41:29.608Z",
+    "total": 14,
+    "updatedAt": "2026-12-05T06:53:55.378Z",
     "recentVisitors": {
-      "b42076f8c2f4c6f833743e7b37ff8e1f": 1780482444126
+      "8d997757e62563321ed3228b1b45d3fe": 1796453635378
     },
     "daily": {
       "2026-06-02": 1,
-      "2026-06-03": 6
+      "2026-06-03": 6,
+      "2026-12-05": 1
     }
   },
   "leetcode-128": {
@@ -54,24 +55,46 @@
     }
   },
   "wrap-axios": {
-    "total": 2,
-    "updatedAt": "2026-07-03T08:55:27.584Z",
+    "total": 3,
+    "updatedAt": "2026-12-05T06:56:12.159Z",
     "recentVisitors": {
-      "4179bb1367a3a90849206493bbe84c68": 1783069197119
+      "41ac0783072d373010ca7e9a21dc6462": 1796455860388
     },
     "daily": {
       "2026-06-05": 1,
-      "2026-07-03": 1
+      "2026-07-03": 1,
+      "2026-12-05": 1
     }
   },
   "leetcode-128-longest-consecutive-sequence": {
-    "total": 1,
-    "updatedAt": "2026-06-05T02:15:17.621Z",
+    "total": 2,
+    "updatedAt": "2026-12-05T07:25:14.902Z",
     "recentVisitors": {
-      "94b3735b0a8e7750603e43ce595c040a": 1780625717621
+      "9c94aee77bf39fd01a1a85926f124834": 1796455531605
     },
     "daily": {
-      "2026-06-05": 1
+      "2026-06-05": 1,
+      "2026-12-05": 1
+    }
+  },
+  "leetcode-42-trapping-rain-water": {
+    "total": 1,
+    "updatedAt": "2026-12-05T07:26:28.457Z",
+    "recentVisitors": {
+      "dbd6d930f398d7efe9bdd76c090783d7": 1796455588457
+    },
+    "daily": {
+      "2026-12-05": 1
+    }
+  },
+  "leetcode-15-3sum": {
+    "total": 1,
+    "updatedAt": "2026-12-05T07:33:45.026Z",
+    "recentVisitors": {
+      "8c4fe0975357b65f2d9c50bb56151aaa": 1796456025026
+    },
+    "daily": {
+      "2026-12-05": 1
     }
   }
 }

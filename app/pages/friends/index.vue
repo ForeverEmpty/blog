@@ -277,10 +277,17 @@ useSiteSeo({
                     {{ friend.name }}
                   </a>
                 </h2>
-                <p v-if="friend.intro" class="m-0 text-base font-bold leading-[1.5] text-ink text-pretty transition-colors duration-200 group-hover:text-paper group-focus-within:text-paper">
+                <p
+                  v-if="friend.intro"
+                  class="m-0 text-base font-bold leading-[1.5] text-ink text-pretty transition-colors duration-200 group-hover:text-paper group-focus-within:text-paper"
+                  data-nosnippet
+                >
                   {{ friend.intro }}
                 </p>
-                <p class="m-0 text-lg leading-[1.6] text-muted text-pretty transition-colors duration-200 group-hover:text-paper group-focus-within:text-paper">
+                <p
+                  class="m-0 text-lg leading-[1.6] text-muted text-pretty transition-colors duration-200 group-hover:text-paper group-focus-within:text-paper"
+                  data-nosnippet
+                >
                   {{ friend.description }}
                 </p>
               </div>
@@ -363,7 +370,7 @@ useSiteSeo({
                   <h3 class="m-0 truncate text-lg font-bold text-ink">
                     {{ friend.name }}
                   </h3>
-                  <p class="m-0 truncate text-sm text-muted">
+                  <p class="m-0 truncate text-sm text-muted" data-nosnippet>
                     {{ friend.intro || friend.description || friend.url }}
                   </p>
                 </div>

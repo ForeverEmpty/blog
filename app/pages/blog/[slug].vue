@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { PublicArticleDetail } from "~~/server/utils/publicArticles";
+
 const appConfig = useAppConfig();
 const route = useRoute();
 const slug = computed(() => String(route.params.slug));
@@ -8,7 +10,7 @@ const articleViewsDataKey = computed(() => `blog-article-views:${slug.value}`);
 
 const { data: article, pending: articlePending, error: articleError } = await useAsyncData(
   articleDataKey,
-  () => $fetch(`/api/blog/${encodeURIComponent(slug.value)}`),
+  () => $fetch<PublicArticleDetail>(`/api/blog/${encodeURIComponent(slug.value)}`),
   {
     default: () => null,
     watch: [articlePath],
@@ -568,7 +570,9 @@ onBeforeUnmount(() => {
           </header>
 
           <template v-if="!isArticleLocked">
-            <ArticleAiSummary class="article-ai-summary" :slug="slug" />
+            <ClientOnly v-if="article?.aiSummaryEnabled">
+              <ArticleAiSummary :key="slug" class="article-ai-summary" :slug="slug" />
+            </ClientOnly>
 
             <ContentBody :value="articleRenderValue" />
 

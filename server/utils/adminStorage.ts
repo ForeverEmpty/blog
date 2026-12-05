@@ -257,7 +257,7 @@ export const isArticlePublic = (article: ArticleVisibilityCandidate) => {
 
 const isArticleMarkedPublished = (workflowStatus: ArticleWorkflowStatus) => workflowStatus === 'published'
 
-const articleFilePath = (slug: string) => {
+export const articleFilePath = (slug: string) => {
   assertSafeSlug(slug)
 
   const directory = contentDir()

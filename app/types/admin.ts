@@ -1,4 +1,4 @@
-export type AdminPanel = 'overview' | 'articles' | 'media' | 'projects' | 'friends' | 'comments' | 'notifications' | 'about' | 'seo' | 'backup' | 'logs'
+export type AdminPanel = 'overview' | 'articles' | 'media' | 'projects' | 'friends' | 'comments' | 'notifications' | 'about' | 'seo' | 'ai-summary' | 'backup' | 'logs'
 
 export type AdminSessionStatus = {
   authenticated: boolean

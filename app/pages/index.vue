@@ -1,21 +1,6 @@
 <script setup lang="ts">
 import { dailyQuote as fallbackDailyQuote, getDailyQuote } from "@/config/dailyQuote";
-
-type HomeProject = {
-  id?: string
-  name: string
-  description: string
-  status: string
-  category: string
-  sourceUrl: string
-  launchUrl: string
-  tags: string[]
-  featured?: boolean
-  hidden?: boolean
-  order?: number
-  coverUrl?: string
-  updatedAt?: string
-}
+import type { ProjectListEntry } from "~/types/project";
 
 const appConfig = useAppConfig();
 
@@ -31,7 +16,7 @@ const { data: articles } = await useAsyncData("home-blog-list", () =>
 );
 
 const { data: projectItems } = await useAsyncData("home-project-list", () =>
-  $fetch<HomeProject[]>("/api/projects"),
+  $fetch<ProjectListEntry[]>("/api/projects"),
   {
     default: () => [],
   },
@@ -42,7 +27,7 @@ const homeArticles = computed(() => sortArticles(articles.value).filter(isPublic
 
 useSiteSeo({
   title: appConfig.home.title,
-  description: appConfig.site.description,
+  description: appConfig.home.description,
   path: '/',
 });
 </script>

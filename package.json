@@ -10,7 +10,11 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "permissions:check": "pwsh -NoProfile -File scripts/workspace-permissions.ps1",
+    "permissions:check:all": "pwsh -NoProfile -File scripts/workspace-permissions.ps1 -All",
+    "permissions:fix": "pwsh -NoProfile -File scripts/workspace-permissions.ps1 -Fix",
+    "permissions:reset": "pwsh -NoProfile -File scripts/workspace-permissions.ps1 -Fix -ResetAcl"
   },
   "dependencies": {
     "@nuxt/content": "3.14.0",

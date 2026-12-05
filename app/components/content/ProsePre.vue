@@ -100,8 +100,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <figure v-if="!grouped" class="my-(--space-4) overflow-hidden border border-line bg-paper">
-    <figcaption class="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-line">
+  <component
+    :is="grouped ? 'div' : 'figure'"
+    :class="grouped ? 'bg-code-surface' : 'my-(--space-4) overflow-hidden border border-line bg-paper'"
+  >
+    <figcaption v-if="!grouped" class="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-line">
       <span class="min-w-0 truncate px-(--space-2) text-[13px] font-bold uppercase tracking-normal text-muted">
         {{ codeLabel }}
       </span>
@@ -120,64 +123,9 @@ onBeforeUnmount(() => {
       </AppButton>
     </figcaption>
 
-    <div>
-      <div
-        :id="codeBlockId"
-        class="relative overflow-hidden bg-code-surface transition-[max-height] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
-        :class="codeFrameClass"
-      >
-        <div
-          class="grid max-h-[inherit] grid-cols-[auto_minmax(max-content,1fr)]"
-          :class="codeScrollerClass"
-        >
-          <div
-            class="sticky left-0 z-10 select-none border-r border-code-border bg-code-surface px-(--space-2) py-(--space-3) text-right font-mono text-[15px] leading-[1.7] text-muted"
-            aria-hidden="true"
-          >
-            <span
-              v-for="line in lineNumbers"
-              :key="line"
-              class="block min-w-6"
-            >
-              {{ line }}
-            </span>
-          </div>
-          <pre
-            ref="preElement"
-            :class="preClass"
-          ><slot /></pre>
-        </div>
-        <div
-          v-if="isFolded"
-          class="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-18 bg-linear-to-b from-transparent to-code-surface"
-          aria-hidden="true"
-        />
-      </div>
-      <button
-        v-if="canFold"
-        type="button"
-        class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 border-t border-code-border bg-code-surface px-(--space-2) text-[13px] font-bold tracking-normal text-muted! transition-colors duration-200 hover:bg-ink hover:text-paper! focus-visible:bg-ink focus-visible:text-paper! focus-visible:outline-none"
-        :aria-controls="codeBlockId"
-        :aria-expanded="!isFolded"
-        @click="toggleFold"
-      >
-        <Icon
-          :name="foldIcon"
-          mode="svg"
-          class="h-4 w-4"
-          aria-hidden="true"
-        />
-        {{ foldLabel }}
-      </button>
-    </div>
-  </figure>
-  <div
-    v-else
-    class="bg-code-surface"
-  >
     <div
       :id="codeBlockId"
-      class="relative overflow-hidden bg-code-surface transition-[max-height] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
+      class="relative isolate overflow-hidden bg-code-surface transition-[max-height] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
       :class="codeFrameClass"
     >
       <div
@@ -223,5 +171,5 @@ onBeforeUnmount(() => {
       />
       {{ foldLabel }}
     </button>
-  </div>
+  </component>
 </template>

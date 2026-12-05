@@ -10,6 +10,10 @@ export type PublicArticle = AdminArticle & {
   contentText?: string
 }
 
+export type PublicArticleDetail = PublicArticle & {
+  aiSummaryEnabled: boolean
+}
+
 type PublicArticleListOptions = {
   includeSearchText?: boolean
 }

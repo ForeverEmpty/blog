@@ -10,6 +10,7 @@ export const adminPanels: AdminPanelItem[] = [
   { key: 'notifications', label: '通知', icon: 'lucide:bell' },
   { key: 'about', label: '关于', icon: 'lucide:user-round-pen' },
   { key: 'seo', label: 'SEO', icon: 'lucide:search-check' },
+  { key: 'ai-summary', label: 'AI 总结', icon: 'lucide:sparkles' },
   { key: 'backup', label: '备份', icon: 'lucide:database-backup' },
   { key: 'logs', label: '日志', icon: 'lucide:scroll-text' }
 ]
