@@ -20,7 +20,7 @@ import type {
 
 definePageMeta({
   layout: 'admin',
-  alias: ['/admin/:panel']
+  path: '/admin/:panel?'
 })
 
 const appConfig = useAppConfig()

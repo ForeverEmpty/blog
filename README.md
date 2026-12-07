@@ -34,7 +34,7 @@ ChankoBlog 是一个基于 Nuxt 4 的内容驱动个人博客。它以 Markdown 
 
 建议使用以下运行环境：
 
-- Node.js 20.19+ 或 Node.js 22+
+- Node.js 22.22.3+（22.x）、24.15.0+（24.x）或 26+
 - pnpm 9+
 - Docker / Docker Compose，用于本地或服务器部署 Waline 与 PostgreSQL
 - PostgreSQL 16，用于 Waline 评论、后台日志、文章历史和自动保存
