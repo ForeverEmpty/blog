@@ -759,6 +759,7 @@ html.reader-mode .article-main {
   max-width: none;
   margin-inline: 0;
   padding-block: clamp(var(--space-4), 7vw, var(--space-8));
+  padding-bottom: max(clamp(var(--space-4), 7vw, var(--space-8)), calc(var(--space-3) + 3.5rem + env(safe-area-inset-bottom)));
   padding-inline: clamp(var(--space-3), 4vw, var(--space-6));
 }
 

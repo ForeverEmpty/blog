@@ -1,7 +1,7 @@
 import type { ManagedAdminNotification, ManagedNotification, ManagedNotificationSettings } from '~/types/admin'
 import type { AdminPanelContext } from './types'
 
-export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice, refreshLogs }: AdminPanelContext) => {
+export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice }: AdminPanelContext) => {
   const { data: sourceNotifications, refresh: refreshSourceNotifications } = useAsyncData('admin-api-site-notifications', () =>
     adminFetch<ManagedNotification[]>('/api/admin/site-notifications').catch(() => []),
     {
@@ -70,13 +70,10 @@ export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice, refr
   const managedNotifications = ref<ManagedNotification[]>(sourceNotifications.value)
   const adminNotifications = ref<ManagedAdminNotification[]>(sourceAdminNotifications.value)
   const notificationSettings = ref(cloneNotificationSettings(sourceNotificationSettings.value))
-  const siteNotificationsLoaded = ref(false)
-  const adminNotificationsLoaded = ref(false)
 
   const refreshSiteNotifications = async () => {
     await refreshSourceNotifications()
     managedNotifications.value = sourceNotifications.value || []
-    siteNotificationsLoaded.value = true
   }
 
   const saveNotifications = async () => {
@@ -90,7 +87,6 @@ export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice, refr
         }
       })
       setAdminNotice('站内通知配置已保存。')
-      void refreshLogs()
     } catch {
       setAdminNotice('站内通知保存失败，请检查登录态和服务端日志。')
     } finally {
@@ -107,7 +103,6 @@ export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice, refr
 
       adminNotifications.value = sourceAdminNotifications.value || []
       notificationSettings.value = cloneNotificationSettings(sourceNotificationSettings.value || defaultNotificationSettings())
-      adminNotificationsLoaded.value = true
     } catch {
       setAdminNotice('后台通知读取失败，请检查登录态和服务端日志。')
     }
@@ -124,7 +119,6 @@ export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice, refr
 
       notificationSettings.value = cloneNotificationSettings(settings)
       setAdminNotice('通知邮件发送策略已保存。')
-      void refreshLogs()
     } catch {
       setAdminNotice('通知邮件策略保存失败，请检查登录态和服务端日志。')
     } finally {
@@ -136,8 +130,6 @@ export const useAdminNotifications = ({ adminFetch, saving, setAdminNotice, refr
     managedNotifications,
     adminNotifications,
     notificationSettings,
-    siteNotificationsLoaded,
-    adminNotificationsLoaded,
     refreshSiteNotifications,
     refreshAdminNotifications,
     saveNotifications,

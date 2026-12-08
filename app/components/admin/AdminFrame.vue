@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getAdminPanelPath } from '~/config/adminPanels'
 import type { AdminPanel, AdminPanelItem, AdminSessionStatus } from '~/types/admin'
 
 const props = defineProps<{
@@ -125,9 +126,6 @@ const sessionDetail = computed(() => {
   return `${props.sessionStatus.username || 'admin'} · 剩余 ${formatSessionDuration(props.sessionStatus.secondsRemaining)} · ${formatSessionTime(props.sessionStatus.checkedAt)} 校验`
 })
 
-const getPanelHref = (panel: AdminPanel) => (
-  panel === 'overview' ? '/admin' : `/admin/${panel}`
-)
 </script>
 
 <template>
@@ -184,7 +182,8 @@ const getPanelHref = (panel: AdminPanel) => (
                 activePanel === panel.key ? 'bg-ink! text-paper! hover:bg-ink! hover:text-paper! focus-visible:bg-ink! focus-visible:text-paper!' : '',
                 sidebarCollapsed ? 'grid-cols-[1fr] justify-items-center px-0' : 'grid-cols-[40px_minmax(0,1fr)] px-(--space-2)'
               ]"
-              :to="getPanelHref(panel.key)"
+              :to="getAdminPanelPath(panel.key)"
+              :prefetch="false"
               :aria-label="panel.label"
               :aria-current="activePanel === panel.key ? 'page' : undefined"
               :title="sidebarCollapsed ? panel.label : undefined"

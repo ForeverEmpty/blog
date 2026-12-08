@@ -3,8 +3,8 @@ import { getErrorStatusCode } from '../useAdminApi'
 import type { AdminEditContext } from './types'
 
 export const useAdminProjects = ({
-  adminFetch, saving, setAdminNotice, refreshLogs, requestAdminConfirmation, pushUndoAction, openPanel
-}: AdminEditContext & { openPanel: () => Promise<void> }) => {
+  adminFetch, saving, setAdminNotice, requestAdminConfirmation, pushUndoAction
+}: AdminEditContext) => {
   const { searchContentItems } = useArticleSearch()
 
   const { data: sourceProjects, refresh: refreshProjects } = useAsyncData('admin-api-projects', () =>
@@ -37,7 +37,6 @@ export const useAdminProjects = ({
   const projectVisibilityFilter = ref('all')
   const projectFeaturedFilter = ref('all')
 
-  const projectsLoaded = ref(false)
 
   const projectStats = computed(() => ({
     total: managedProjects.value.length,
@@ -95,7 +94,6 @@ export const useAdminProjects = ({
     const projects = sourceProjects.value || []
 
     managedProjects.value = projects
-    projectsLoaded.value = true
 
     if (!projects.some((project) => project.id === selectedProjectId.value)) {
       if (projects[0]) {
@@ -134,7 +132,6 @@ export const useAdminProjects = ({
     projectHidden.value = true
     projectOrder.value = ((managedProjects.value.at(-1)?.order || managedProjects.value.length * 10) + 10)
     projectCoverUrl.value = ''
-    void openPanel()
   }
 
   const replaceProject = (project: ManagedProject) => {
@@ -174,7 +171,6 @@ export const useAdminProjects = ({
       selectProject(project)
       selectedProjectId.value = project.id
       await refreshProjectsContent()
-      void refreshLogs()
       setAdminNotice(current ? '项目已更新。' : '项目已写入 data/projects.json。')
     } catch (error) {
       setAdminNotice(getErrorStatusCode(error) === 409 ? '项目名称已存在。' : '项目保存失败。')
@@ -202,7 +198,6 @@ export const useAdminProjects = ({
       }
 
       await refreshProjectsContent()
-      void refreshLogs()
       setAdminNotice(notice)
     } catch {
       setAdminNotice('项目更新失败。')
@@ -234,7 +229,6 @@ export const useAdminProjects = ({
       }
 
       await refreshProjectsContent()
-      void refreshLogs()
       setAdminNotice(`项目巡检完成：${updated.name} / ${updated.checkStatus}。`)
     } catch {
       setAdminNotice('项目巡检失败，请检查链接或服务端日志。')
@@ -275,7 +269,6 @@ export const useAdminProjects = ({
       }
 
       await refreshProjectsContent()
-      void refreshLogs()
       setAdminNotice(`已巡检 ${result.checkedCount} 个项目，${result.warningCount} 个提醒，${result.errorCount} 个异常。`)
     } catch {
       setAdminNotice('批量项目巡检失败，请检查网络或服务端日志。')
@@ -326,7 +319,6 @@ export const useAdminProjects = ({
         }
 
         void refreshProjectsContent()
-        void refreshLogs()
         setAdminNotice('项目排序已更新。')
       })
       .catch(() => {
@@ -367,7 +359,6 @@ export const useAdminProjects = ({
       }
 
       await refreshProjectsContent()
-      void refreshLogs()
       setAdminNotice('项目已删除。')
       pushUndoAction({
         title: '撤销删除项目',
@@ -381,7 +372,6 @@ export const useAdminProjects = ({
           replaceProject(restored)
           selectProject(restored)
           await refreshProjectsContent()
-          void refreshLogs()
           setAdminNotice('已撤销项目删除。')
         }
       })
@@ -413,7 +403,6 @@ export const useAdminProjects = ({
     projectCategoryFilter,
     projectVisibilityFilter,
     projectFeaturedFilter,
-    projectsLoaded,
     projectStats,
     projectStatuses,
     projectCategories,

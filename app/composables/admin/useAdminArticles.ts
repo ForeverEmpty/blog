@@ -4,8 +4,8 @@ import type { AdminEditContext } from './types'
 import { useAdminMarkdownPreview } from './useAdminMarkdownPreview'
 
 export const useAdminArticles = ({
-  adminFetch, saving, setAdminNotice, refreshLogs, requestAdminConfirmation, pushUndoAction, openPanel, isActive
-}: AdminEditContext & { openPanel: () => Promise<void>, isActive: () => boolean }) => {
+  adminFetch, saving, setAdminNotice, requestAdminConfirmation, pushUndoAction, isActive
+}: AdminEditContext & { isActive: () => boolean }) => {
   const { searchContentItems } = useArticleSearch()
 
   const { data: sourceArticles, refresh: refreshSourceArticles } = useAsyncData('admin-api-articles', () =>
@@ -43,7 +43,6 @@ export const useAdminArticles = ({
   const articleAutosaves = ref<ManagedArticleAutosave[]>(sourceArticleAutosaves.value)
 
   const articlesLoaded = ref(false)
-  const articleReliabilityLoaded = ref(false)
 
   const selectedArticleId = ref(managedArticles.value[0]?.id || 'new')
   const draftSlug = ref(managedArticles.value[0]?.slug || 'new-article')
@@ -167,25 +166,12 @@ export const useAdminArticles = ({
     'Markdown 预览生成失败。'
   )
 
-  const articleCount = computed(() => managedArticles.value.length)
-  const lockedCount = computed(() => managedArticles.value.filter((article) => article.locked).length)
-
   const articleWorkflowCounts = computed(() => articleWorkflowOptions.reduce((counts, option) => ({
     ...counts,
     [option.value]: managedArticles.value.filter((article) => (
       getArticleWorkflowStatus(article) === option.value
     )).length
   }), {} as Record<ArticleWorkflowStatus, number>))
-  const publishedCount = computed(() => articleWorkflowCounts.value.published)
-  const draftCount = computed(() => articleWorkflowCounts.value.draft)
-  const reviewCount = computed(() => articleWorkflowCounts.value.review)
-  const scheduledCount = computed(() => articleWorkflowCounts.value.scheduled)
-  const archivedCount = computed(() => articleWorkflowCounts.value.archived)
-  const latestArticles = computed(() => (
-    [...managedArticles.value]
-      .sort(compareArticles)
-      .slice(0, 5)
-  ))
 
   const articleCategories = computed(() => (
     Array.from(new Set(managedArticles.value.map((article) => article.category).filter(Boolean))).sort()
@@ -426,7 +412,6 @@ export const useAdminArticles = ({
     draftLocked.value = false
     draftPinned.value = false
     draftMarkdown.value = '# 新的文章标题\n\n从这里开始写 Markdown。'
-    void openPanel()
   }
 
   const replaceArticle = (article: ManagedArticle, previousId = article.id) => {
@@ -468,7 +453,6 @@ export const useAdminArticles = ({
 
       articleVersions.value = sourceArticleVersions.value || []
       articleAutosaves.value = sourceArticleAutosaves.value || []
-      articleReliabilityLoaded.value = true
     } catch {
       autosaveStatus.value = '可靠性记录读取失败，请检查 PostgreSQL'
     }
@@ -536,7 +520,6 @@ export const useAdminArticles = ({
       draftSlug.value = article.slug
       draftWorkflowStatus.value = getArticleWorkflowStatus(article)
       await refreshArticleReliability()
-      void refreshLogs()
       autosaveStatus.value = '已保存，自动保存已清理'
       setAdminNotice(current ? '文章已写入 content/blog，并记录旧版本。' : '文章已写入 content/blog。')
     } catch (error) {
@@ -662,7 +645,6 @@ export const useAdminArticles = ({
         draftWorkflowStatus.value = getArticleWorkflowStatus(updated)
       }
 
-      void refreshLogs()
       setAdminNotice(`文章工作流已切换为：${articleWorkflowLabelMap[getArticleWorkflowStatus(updated)]}。`)
     } catch {
       setAdminNotice('文章工作流状态更新失败。')
@@ -702,7 +684,6 @@ export const useAdminArticles = ({
       }
 
       await refreshArticleReliability()
-      void refreshLogs()
       setAdminNotice('文章文件已删除。')
       pushUndoAction({
         title: '撤销删除文章',
@@ -716,7 +697,6 @@ export const useAdminArticles = ({
           replaceArticle(restored)
           selectArticle(restored)
           await refreshArticleReliability()
-          void refreshLogs()
           setAdminNotice('已撤销文章删除。')
         }
       })
@@ -794,7 +774,6 @@ export const useAdminArticles = ({
         method: 'DELETE'
       })
       articleAutosaves.value = articleAutosaves.value.filter((item) => item.slug !== autosave.slug)
-      void refreshLogs()
       setAdminNotice('自动保存记录已删除。')
       pushUndoAction({
         title: '撤销删除自动保存',
@@ -812,7 +791,6 @@ export const useAdminArticles = ({
             articleAutosaves.value.unshift(restored)
           }
 
-          void refreshLogs()
           setAdminNotice('已撤销自动保存删除。')
         }
       })
@@ -845,7 +823,6 @@ export const useAdminArticles = ({
       replaceArticle(article)
       selectArticle(article)
       await refreshArticleReliability()
-      void refreshLogs()
       setAdminNotice('文章版本已恢复并写回 content/blog。')
     } catch {
       setAdminNotice('文章版本恢复失败。')
@@ -910,9 +887,15 @@ export const useAdminArticles = ({
     }
   })
 
-  onMounted(() => {
-    adminScheduleCheckTimer = window.setInterval(() => { adminScheduleNow.value = Date.now() }, 30_000)
-  })
+  watch(isActive, (active) => {
+    if (!import.meta.client) return
+
+    clearInterval(adminScheduleCheckTimer)
+    if (active) {
+      adminScheduleNow.value = Date.now()
+      adminScheduleCheckTimer = window.setInterval(() => { adminScheduleNow.value = Date.now() }, 30_000)
+    }
+  }, { immediate: true })
   onScopeDispose(() => {
     clearInterval(adminScheduleCheckTimer)
     clearTimeout(autosaveTimer)
@@ -923,16 +906,7 @@ export const useAdminArticles = ({
     articleVersions,
     articleAutosaves,
     articlesLoaded,
-    articleReliabilityLoaded,
     autosaveStatus,
-    articleCount,
-    lockedCount,
-    publishedCount,
-    draftCount,
-    reviewCount,
-    scheduledCount,
-    archivedCount,
-    latestArticles,
     articleWorkflowOptions,
     articleWorkflowCounts,
     articleCategories,

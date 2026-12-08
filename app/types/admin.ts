@@ -398,6 +398,23 @@ export type AdminVisitStats = {
   quietArticles: AdminVisitArticleStat[]
 }
 
+export type AdminOverviewData = {
+  articleCount: number
+  workflowCounts: Record<ArticleWorkflowStatus, number>
+  lockedCount: number
+  articleViews: number
+  projectCount: number
+  pendingFriendCount: number
+  latestArticles: Pick<ManagedArticle, 'id' | 'title' | 'description' | 'date' | 'category'>[]
+  latestProjects: Pick<ManagedProject, 'id' | 'name' | 'description' | 'category' | 'status'>[]
+}
+
+export type AdminOverviewComments = {
+  count: number
+  waitingCount: number
+  latestComments: Pick<ManagedComment, 'id' | 'status' | 'articleSlug' | 'url' | 'author' | 'content'>[]
+}
+
 export type PreviewArticle = {
   title: string
   description: string

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ProjectListEntry } from '~/types/project'
+import { isEditableShortcutTarget } from '~/utils/keyboardShortcuts'
 import type { PublicArticleListItem } from '~~/server/utils/publicArticles'
 
 type LayoutNotification = {
@@ -16,7 +17,9 @@ type LayoutNotification = {
 
 const appConfig = useAppConfig()
 const { isActiveNavigation } = useActiveNavigation()
+const { isReadingMode, restoreReadingMode } = useReadingMode()
 const searchOpen = ref(false)
+let searchTrigger: HTMLElement | undefined
 
 const { data: siteSearchArticles, status: articleSearchStatus, execute: loadSearchArticles } = useFetch<PublicArticleListItem[]>('/api/blog?search=1', {
   key: 'site-search-articles',
@@ -46,9 +49,49 @@ const loadSearchData = () => {
 }
 
 const openSearch = () => {
+  if (searchOpen.value) return
+
+  const active = document.activeElement
+  searchTrigger = active instanceof HTMLElement ? active : undefined
   searchOpen.value = true
   loadSearchData()
 }
+
+const closeSearch = async () => {
+  searchOpen.value = false
+  const trigger = searchTrigger
+  searchTrigger = undefined
+  await nextTick()
+  trigger?.focus({ preventScroll: true })
+}
+
+const handleSearchShortcut = (event: KeyboardEvent) => {
+  if (
+    event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey ||
+    (!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== 'k' || isEditableShortcutTarget(event.target) ||
+    document.querySelector('[role="dialog"][aria-modal="true"]')
+  ) {
+    return
+  }
+
+  event.preventDefault()
+  openSearch()
+}
+
+watch(isReadingMode, (active) => {
+  if (import.meta.client) document.documentElement.classList.toggle('reader-mode', active)
+}, { flush: 'sync' })
+
+onMounted(() => {
+  restoreReadingMode()
+  document.documentElement.classList.toggle('reader-mode', isReadingMode.value)
+  document.addEventListener('keydown', handleSearchShortcut)
+})
+
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove('reader-mode')
+  document.removeEventListener('keydown', handleSearchShortcut)
+})
 
 const { data: siteNotifications } = useLazyFetch<LayoutNotification[]>('/api/notifications', {
   key: 'site-notifications',
@@ -93,11 +136,13 @@ const { data: siteNotifications } = useLazyFetch<LayoutNotification[]>('/api/not
           class="justify-self-end"
           variant="icon"
           aria-label="打开搜索"
+          aria-keyshortcuts="Control+K Meta+K"
+          title="打开搜索（Ctrl / ⌘ + K）"
           @click="openSearch"
         >
           <Icon name="lucide:search" mode="svg" class="h-5 w-5" aria-hidden="true" />
         </AppButton>
-        <ThemeModeToggle class="justify-self-end" />
+        <ThemeModeToggle v-if="!isReadingMode" class="justify-self-end" />
         <SiteControlPanel
           :notifications="siteNotifications"
           :admin-href="appConfig.navigation.admin.href"
@@ -115,7 +160,7 @@ const { data: siteNotifications } = useLazyFetch<LayoutNotification[]>('/api/not
       :projects="siteSearchProjects"
       :loading="searchLoading"
       :load-error="searchLoadError"
-      @close="searchOpen = false"
+      @close="closeSearch"
       @retry="loadSearchData"
     />
 

@@ -3,7 +3,7 @@ import type { AdminPanelContext } from './types'
 import type { AdminConfirmationOptions } from './useAdminActions'
 
 export const useAdminComments = ({
-  adminFetch, saving, setAdminNotice, refreshLogs, requestAdminConfirmation
+  adminFetch, saving, setAdminNotice, requestAdminConfirmation
 }: AdminPanelContext & { requestAdminConfirmation: (options: AdminConfirmationOptions) => Promise<boolean> }) => {
   const defaultCommentModerationRules = (): ManagedCommentModerationRules => ({
     enabled: true,
@@ -34,8 +34,6 @@ export const useAdminComments = ({
   const commentStatusFilter = ref('all')
   const selectedCommentIds = ref<string[]>([])
   const commentModerationRules = ref(cloneCommentModerationRules(sourceCommentModerationRules.value))
-  const commentsLoaded = ref(false)
-  const commentRulesLoaded = ref(false)
 
   const commentStats = computed(() => ({
     total: managedComments.value.length,
@@ -113,7 +111,6 @@ export const useAdminComments = ({
   const refreshCommentModerationRules = async () => {
     await refreshSourceCommentModerationRules()
     commentModerationRules.value = cloneCommentModerationRules(sourceCommentModerationRules.value || defaultCommentModerationRules())
-    commentRulesLoaded.value = true
   }
 
   const refreshComments = async () => {
@@ -122,7 +119,6 @@ export const useAdminComments = ({
 
     try {
       managedComments.value = await adminFetch<ManagedComment[]>('/api/admin/comments')
-      commentsLoaded.value = true
     } catch {
       commentsError.value = '评论读取失败，请确认 Waline PostgreSQL 服务已启动。'
     } finally {
@@ -142,7 +138,6 @@ export const useAdminComments = ({
 
       commentModerationRules.value = cloneCommentModerationRules(rules)
       void refreshComments()
-      void refreshLogs()
       setAdminNotice('评论治理规则已保存。')
     } catch {
       commentsError.value = '评论治理规则保存失败。'
@@ -177,7 +172,6 @@ export const useAdminComments = ({
 
       replaceComment(updated)
       selectedCommentIds.value = selectedCommentIds.value.filter((id) => id !== comment.id)
-      void refreshLogs()
       setAdminNotice(`评论状态已更新为：${status}。`)
     } catch {
       commentsError.value = '评论状态更新失败。'
@@ -206,7 +200,6 @@ export const useAdminComments = ({
 
       replaceComments(result.comments)
       selectedCommentIds.value = selectedCommentIds.value.filter((id) => !ids.includes(id))
-      void refreshLogs()
       setAdminNotice(`已批量更新 ${result.comments.length} 条评论。`)
     } catch {
       commentsError.value = '评论批量更新失败。'
@@ -237,7 +230,6 @@ export const useAdminComments = ({
 
       replaceComments(result.comments)
       selectedCommentIds.value = selectedCommentIds.value.filter((id) => !ids.includes(id))
-      void refreshLogs()
       setAdminNotice(`已按规则检查 ${result.checkedCount} 条评论，更新 ${result.updatedCount} 条。`)
     } catch {
       commentsError.value = '评论规则治理失败。'
@@ -267,7 +259,6 @@ export const useAdminComments = ({
 
       managedComments.value = managedComments.value.filter((item) => item.id !== comment.id)
       selectedCommentIds.value = selectedCommentIds.value.filter((id) => id !== comment.id)
-      void refreshLogs()
       setAdminNotice('评论已删除。')
     } catch {
       commentsError.value = '评论删除失败。'
@@ -305,7 +296,6 @@ export const useAdminComments = ({
 
       managedComments.value = managedComments.value.filter((comment) => !ids.includes(comment.id))
       selectedCommentIds.value = selectedCommentIds.value.filter((id) => !ids.includes(id))
-      void refreshLogs()
       setAdminNotice(`已批量删除 ${result.deletedCount} 条评论。`)
     } catch {
       commentsError.value = '评论批量删除失败。'
@@ -319,8 +309,6 @@ export const useAdminComments = ({
     commentsLoading,
     commentsError,
     commentRulesSaving,
-    commentsLoaded,
-    commentRulesLoaded,
     commentSearchQuery,
     commentStatusFilter,
     selectedCommentIds,

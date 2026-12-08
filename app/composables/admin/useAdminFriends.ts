@@ -2,8 +2,8 @@ import type { ManagedFriend } from '~/types/admin'
 import type { AdminEditContext } from './types'
 
 export const useAdminFriends = ({
-  adminFetch, saving, setAdminNotice, refreshLogs, requestAdminConfirmation, pushUndoAction, openPanel
-}: AdminEditContext & { openPanel: () => Promise<void> }) => {
+  adminFetch, saving, setAdminNotice, requestAdminConfirmation, pushUndoAction
+}: AdminEditContext) => {
   const { data: sourceFriends, refresh: refreshFriends } = useAsyncData('admin-api-friends', () =>
     adminFetch<ManagedFriend[]>('/api/admin/friends'),
     {
@@ -33,7 +33,6 @@ export const useAdminFriends = ({
   const friendSearchQuery = ref('')
   const friendStatusFilter = ref('all')
 
-  const friendsLoaded = ref(false)
 
   const friendStats = computed(() => ({
     total: managedFriends.value.length,
@@ -73,7 +72,6 @@ export const useAdminFriends = ({
     const friends = sourceFriends.value || []
 
     managedFriends.value = friends
-    friendsLoaded.value = true
 
     if (!friends.some((friend) => friend.id === selectedFriendId.value)) {
       if (friends[0]) {
@@ -116,7 +114,6 @@ export const useAdminFriends = ({
     friendFeatured.value = false
     friendOrder.value = ((managedFriends.value.at(-1)?.order || managedFriends.value.length * 10) + 10)
     friendStatus.value = '待审核'
-    void openPanel()
   }
 
   const replaceFriend = (friend: ManagedFriend) => {
@@ -164,7 +161,6 @@ export const useAdminFriends = ({
       replaceFriend(friend)
       selectFriend(friend)
       await refreshFriendsContent()
-      void refreshLogs()
       setAdminNotice(current ? '友链已更新。' : '友链申请已写入 data/friends.json。')
     } catch {
       setAdminNotice('友链保存失败。')
@@ -190,7 +186,6 @@ export const useAdminFriends = ({
       }
 
       await refreshFriendsContent()
-      void refreshLogs()
       setAdminNotice(`友链状态已更新为：${status}。`)
     } catch {
       setAdminNotice('友链审核状态更新失败。')
@@ -217,7 +212,6 @@ export const useAdminFriends = ({
       }
 
       await refreshFriendsContent()
-      void refreshLogs()
       setAdminNotice(updated.featured ? '友链已置顶展示。' : '友链已取消置顶。')
     } catch {
       setAdminNotice('友链置顶状态更新失败。')
@@ -241,7 +235,6 @@ export const useAdminFriends = ({
       }
 
       await refreshFriendsContent()
-      void refreshLogs()
       setAdminNotice(`友链巡检完成：${updated.name} / ${updated.checkStatus}。`)
     } catch {
       setAdminNotice('友链巡检失败，请检查链接或服务端日志。')
@@ -282,7 +275,6 @@ export const useAdminFriends = ({
       }
 
       await refreshFriendsContent()
-      void refreshLogs()
       setAdminNotice(`已巡检 ${result.checkedCount} 个友链，${result.warningCount} 个提醒，${result.errorCount} 个异常。`)
     } catch {
       setAdminNotice('批量巡检失败，请检查网络或服务端日志。')
@@ -322,7 +314,6 @@ export const useAdminFriends = ({
       }
 
       await refreshFriendsContent()
-      void refreshLogs()
       setAdminNotice('友链已删除。')
       pushUndoAction({
         title: '撤销删除友链',
@@ -336,7 +327,6 @@ export const useAdminFriends = ({
           replaceFriend(restored)
           selectFriend(restored)
           await refreshFriendsContent()
-          void refreshLogs()
           setAdminNotice('已撤销友链删除。')
         }
       })
@@ -367,7 +357,6 @@ export const useAdminFriends = ({
     friendStatus,
     friendSearchQuery,
     friendStatusFilter,
-    friendsLoaded,
     friendStats,
     filteredManagedFriends,
     refreshFriendsContent,

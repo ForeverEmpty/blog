@@ -4,7 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineNuxtConfig({
   alias: {
-    pinia: fileURLToPath(new URL("./node_modules/pinia/dist/pinia.mjs", import.meta.url)),
+    pinia: fileURLToPath(
+      new URL("./node_modules/pinia/dist/pinia.mjs", import.meta.url),
+    ),
   },
   compatibilityDate: "2025-07-15",
   css: ["~/assets/css/index.css"],
@@ -17,23 +19,6 @@ export default defineNuxtConfig({
           type: "image/svg+xml",
           sizes: "any",
           href: "/favicon.svg?v=20260603",
-        },
-      ],
-      script: [
-        {
-          id: "theme-init",
-          innerHTML: `(() => {
-  try {
-    const mode = localStorage.getItem('chanko-theme-mode') || 'system'
-    const root = document.documentElement
-    if (mode === 'dark' || mode === 'light') {
-      root.dataset.theme = mode
-    } else {
-      root.removeAttribute('data-theme')
-    }
-    root.dataset.themeMode = mode
-  } catch {}
-})()`,
         },
       ],
     },
@@ -107,6 +92,9 @@ export default defineNuxtConfig({
     description: "记录一些清醒的片刻，也收藏路过心上的风。",
     defaultLocale: "zh-CN",
   },
+  seo: {
+    automaticTwitterTags: false,
+  },
   robots: {
     sitemap: ["/sitemap.xml"],
     disallow: ["/admin", "/admin/**", "/api/admin", "/api/admin/**"],
@@ -152,7 +140,28 @@ export default defineNuxtConfig({
     },
   },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [
+      {
+        name: "chanko:css-sourcemap-compat",
+        config(config) {
+          const css = config.css;
+          if (css?.devSourcemap === undefined) return;
+
+          const legacyValue = css.devSourcemap;
+          delete css.devSourcemap;
+
+          const sourcemap = config.dev?.sourcemap;
+          if (typeof sourcemap !== "boolean" && sourcemap?.css === undefined) {
+            return { dev: { sourcemap: { css: legacyValue } } };
+          }
+        },
+        configResolved(config) {
+          // Tailwind 4.3 still reads the legacy key from the resolved config.
+          config.css.devSourcemap = config.dev.sourcemap.css;
+        },
+      },
+      tailwindcss(),
+    ],
     optimizeDeps: {
       include: ["fuse.js"],
     },

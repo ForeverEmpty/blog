@@ -1,4 +1,4 @@
-import type { AdminPanelItem } from '~/types/admin'
+import type { AdminPanel, AdminPanelItem } from '~/types/admin'
 
 export const adminPanels: AdminPanelItem[] = [
   { key: 'overview', label: '总览', icon: 'lucide:layout-dashboard' },
@@ -14,3 +14,9 @@ export const adminPanels: AdminPanelItem[] = [
   { key: 'backup', label: '备份', icon: 'lucide:database-backup' },
   { key: 'logs', label: '日志', icon: 'lucide:scroll-text' }
 ]
+
+export const getAdminPanelPath = (panel: AdminPanel) => panel === 'overview' ? '/admin' : `/admin/${panel}`
+
+export const getAdminPanelForPath = (path: string): AdminPanel => (
+  adminPanels.find(({ key }) => getAdminPanelPath(key) === path.replace(/\/$/, ''))?.key ?? 'overview'
+)

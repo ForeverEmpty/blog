@@ -18,6 +18,10 @@ const highlightCode = async (
   theme?: unknown,
   options?: Record<string, unknown>,
 ) => {
+  if (language?.toLowerCase() === 'mermaid') {
+    return { tree: [{ type: 'text', value: code }], className: '', style: '' }
+  }
+
   const { default: highlighter } = await import('#mdc-highlighter')
 
   return highlighter(code, language, theme, options)

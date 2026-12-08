@@ -10,7 +10,8 @@ ChankoBlog 是一个基于 Nuxt 4 的内容驱动个人博客。它以 Markdown 
 - **文章工作流**：支持草稿、待审、定时、发布、归档、置顶、锁定和发布前检查。
 - **后台管理**：文章、媒体、项目、友链、评论、通知、关于页、SEO、备份、日志统一管理。
 - **Markdown 编辑体验**：快捷工具栏、模板、分栏预览、MDC/Nuxt Content 完整渲染。
-- **搜索增强**：前台支持文章、项目、内容全文检索和 `category=`、`tag=` 等筛选语法。
+- **搜索增强**：按 `Ctrl + K`（macOS 为 `⌘ + K`）打开站内搜索，支持文章、项目、全文检索和 `category=`、`tag=` 等筛选语法。
+- **阅读模式**：文章页按 `Shift + R` 进入或退出阅读模式，底部工具栏可切换主题和相邻文章。
 - **控制面板**：站内通知、阅读模式、后台入口、订阅中心和文章提交日历。
 - **评论系统**：通过 Waline 接入评论，支持本地 Docker 部署、评论治理规则和后台评论管理。
 - **SEO 与订阅**：集成 Nuxt SEO，提供 sitemap、robots、RSS、Atom、JSON Feed 和 OPML。
@@ -227,6 +228,20 @@ tags:
 | `pinned: true` | 文章列表优先展示。 |
 
 后台文章编辑器会写入同一套 Markdown 文件，建议生产环境为内容仓库做好版本控制或备份。
+
+### Mermaid 流程图
+
+在 Markdown 中使用 `mermaid` 代码块，文章页和后台预览都会渲染流程图。可拖动图表查看细节，通过工具栏、`Ctrl`／`⌘` 加滚轮或双指手势缩放。渲染失败时会显示原始代码，便于检查语法。
+
+````markdown
+```mermaid
+flowchart TD
+  Start[开始] --> Check{条件满足？}
+  Check -->|是| Done[完成]
+  Check -->|否| Retry[重试]
+  Retry --> Check
+```
+````
 
 ## Production Deployment
 

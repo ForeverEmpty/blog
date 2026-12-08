@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MermaidDiagram from './MermaidDiagram.vue'
+
 const props = withDefaults(
   defineProps<{
     code?: string
@@ -65,7 +67,10 @@ const copyLabel = computed(() => ({ idle: '复制代码', copied: '代码已复�
 </script>
 
 <template>
+  <MermaidDiagram v-if="language?.toLowerCase() === 'mermaid'" :source="code" :grouped="grouped" />
+
   <component
+    v-else
     :is="grouped ? 'div' : 'figure'"
     :class="grouped ? 'bg-code-surface' : 'my-(--space-4) overflow-hidden border border-line bg-paper'"
   >

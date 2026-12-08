@@ -5,7 +5,6 @@ export type AdminPanelContext = {
   adminFetch: AdminFetch
   saving: Ref<boolean>
   setAdminNotice: (message: string) => void
-  refreshLogs: () => Promise<void>
 }
 
 export type AdminEditContext = AdminPanelContext & {

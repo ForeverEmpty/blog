@@ -117,13 +117,14 @@ const siteIssues = computed(() => {
     }))
   }
 
-  if (!appConfig.seo.defaultImage || appConfig.seo.defaultImage === '/favicon.ico') {
+  const defaultImage = appConfig.seo.defaultImage
+  if (!defaultImage.url || defaultImage.width <= 0 || defaultImage.height <= 0 || /^\/favicon\./.test(defaultImage.url)) {
     issues.push(createIssue({
       id: 'default-og-image',
       level: 'warning',
       scope: '站点配置',
-      title: '默认社交分享图仍使用 favicon',
-      detail: '建议准备 1200x630 的默认 OG 图，提升链接预览质量。'
+      title: '默认社交分享图配置不完整',
+      detail: '请配置有效的分享图及其实际宽高，建议使用 1200 × 630 的 PNG 或 JPG。'
     }))
   }
 

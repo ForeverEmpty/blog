@@ -15,7 +15,12 @@ export default defineAppConfig({
     defaultTitle: 'ChankoBlog',
     titleTemplate: '%s - ChankoBlog',
     siteUrl: 'http://localhost:3000',
-    defaultImage: '/favicon.svg',
+    defaultImage: {
+      url: '/share-image.png',
+      width: 1200,
+      height: 630,
+      alt: 'ChankoBlog 标志'
+    },
     feed: {
       rss: '/rss.xml',
       atom: '/atom.xml',

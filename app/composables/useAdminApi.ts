@@ -19,7 +19,16 @@ const isUnsafeRequest = (options?: AdminFetchOptions) => (
 export const useAdminApi = () => {
   const route = useRoute()
   const router = useRouter()
-  const { sessionStatus } = useAdminLayoutState()
+  const sessionStatus = ref<AdminSessionStatus>({
+    authenticated: false,
+    configured: false,
+    username: 'admin',
+    csrfToken: '',
+    expiresAt: '',
+    secondsRemaining: 0,
+    checkedAt: '',
+    checking: false
+  })
   const requestCookie = import.meta.server ? useRequestHeaders(['cookie']).cookie : undefined
   const redirecting = ref(false)
   let pendingSessionCheck: Promise<void> | undefined
@@ -110,5 +119,5 @@ export const useAdminApi = () => {
     document.removeEventListener('visibilitychange', checkSessionWhenVisible)
   })
 
-  return { adminFetch, checkAdminSession, redirecting, logoutAdmin }
+  return { adminFetch, checkAdminSession, sessionStatus, logoutAdmin }
 }

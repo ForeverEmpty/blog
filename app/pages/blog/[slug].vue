@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import ArticleReadingControls from "~/components/ArticleReadingControls.vue";
 import { writeClipboardText } from "~/utils/clipboard";
 import type { PublicArticleDetail, PublicArticleListItem } from "~~/server/utils/publicArticles";
 
 const appConfig = useAppConfig();
 const route = useRoute();
+const { isReadingMode, setReadingMode } = useReadingMode();
 const slug = computed(() => String(route.params.slug));
 const articlePath = computed(() => `/blog/${slug.value}`);
 const articleDataKey = computed(() => `blog-article-detail:${articlePath.value}`);
@@ -664,5 +666,18 @@ onBeforeUnmount(() => {
         label="文章目录"
       />
     </article>
+
+    <ClientOnly>
+      <Teleport to="body">
+        <Transition name="dialog">
+          <ArticleReadingControls
+            v-if="isReadingMode"
+            :previous-article="articlePending ? null : previousArticle"
+            :next-article="articlePending ? null : nextArticle"
+            @exit="setReadingMode(false)"
+          />
+        </Transition>
+      </Teleport>
+    </ClientOnly>
   </div>
 </template>

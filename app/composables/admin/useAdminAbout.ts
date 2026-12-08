@@ -20,7 +20,6 @@ export const useAdminAbout = ({ adminFetch, saving, setAdminNotice, isActive }: 
   const aboutDescription = ref(sourceAbout.value.description)
   const aboutMarkdown = ref(sourceAbout.value.markdown)
 
-  const aboutLoaded = ref(false)
   const { value: aboutPreviewValue, pending: aboutPreviewPending, error: aboutPreviewError, refresh: updateAboutMarkdownPreview } = useAdminMarkdownPreview(
     adminFetch,
     () => ({ markdown: aboutMarkdown.value, title: aboutTitle.value, description: aboutDescription.value }),
@@ -39,7 +38,6 @@ export const useAdminAbout = ({ adminFetch, saving, setAdminNotice, isActive }: 
     aboutTitle.value = about.title
     aboutDescription.value = about.description
     aboutMarkdown.value = about.markdown
-    aboutLoaded.value = true
   }
 
   const saveAbout = async () => {
@@ -73,7 +71,6 @@ export const useAdminAbout = ({ adminFetch, saving, setAdminNotice, isActive }: 
     aboutTitle,
     aboutDescription,
     aboutMarkdown,
-    aboutLoaded,
     refreshAboutContent,
     saveAbout,
     updateAboutMarkdownPreview

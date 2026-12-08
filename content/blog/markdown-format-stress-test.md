@@ -462,6 +462,16 @@ const useCanvasWordmarkMotion = ({
 | 表格 | 承载对比信息 | 边线和间距是否清楚 |
 | 代码块 | 展示实现片段 | 是否可以横向滚动 |
 
+## 流程图
+
+```mermaid
+flowchart TD
+  Start[开始] --> Check{条件满足？}
+  Check -->|是| End[完成]
+  Check -->|否| Retry[重试]
+  Retry --> Check
+```
+
 ## 图片
 
 ![ChankoBlog favicon](https://api.elaina.cat/random/)

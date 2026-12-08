@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isEditableShortcutTarget } from '~/utils/keyboardShortcuts'
+
 type SiteControlNotification = {
   id: string
   title: string
@@ -35,7 +37,7 @@ const route = useRoute()
 const root = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 const open = ref(false)
-const readingMode = ref(false)
+const { isArticlePage, isReadingMode, setReadingMode } = useReadingMode()
 const readIds = ref<string[]>([])
 const dismissedIds = ref<string[]>([])
 const { data: calendarArticles, status: calendarStatus, execute: loadCalendar } = useFetch<SiteControlArticle[]>('/api/blog/activity', {
@@ -47,15 +49,10 @@ const { data: calendarArticles, status: calendarStatus, execute: loadCalendar } 
 
 const readStorageKey = 'chankoblog-site-notifications-read'
 const dismissedStorageKey = 'chankoblog-site-notifications-dismissed'
-const readingModeStorageKey = 'chankoblog-reading-mode'
 const panelId = 'site-control-panel'
 const calendarToday = ref(formatDateKey(new Date()))
 const calendarWeekCount = 26
 
-const isArticlePage = computed(() => (
-  route.path.startsWith('/blog/') &&
-  route.path.split('/').filter(Boolean).length === 2
-))
 const visibleNotifications = computed(() => (
   props.notifications
     .filter((item) => item.enabled !== false && !dismissedIds.value.includes(item.id))
@@ -73,7 +70,7 @@ const unreadCount = computed(() => (
 const hasDismissedNotifications = computed(() => dismissedIds.value.length > 0)
 const controlBadgeCount = computed(() => unreadCount.value)
 const readingModeLabel = computed(() => (
-  readingMode.value && isArticlePage.value ? '退出阅读模式' : '进入阅读模式'
+  isReadingMode.value ? '退出阅读模式' : '进入阅读模式'
 ))
 const subscribeActive = computed(() => route.path === props.subscribeHref)
 const articleCountByDate = computed(() => {
@@ -269,25 +266,9 @@ const isInternalLink = (href: string) => (
   !href.startsWith('//') &&
   !/\/[^/?#]+\.[^/?#]+(?:[?#].*)?$/.test(href)
 )
-const syncReadingModeClass = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  document.documentElement.classList.toggle('reader-mode', readingMode.value && isArticlePage.value)
-}
-const setReadingMode = (value: boolean) => {
-  readingMode.value = value && isArticlePage.value
-  open.value = false
-
-  if (import.meta.client) {
-    localStorage.setItem(readingModeStorageKey, readingMode.value ? '1' : '0')
-  }
-
-  syncReadingModeClass()
-}
 const toggleReadingMode = () => {
-  setReadingMode(!readingMode.value)
+  setReadingMode(!isReadingMode.value)
+  closePanel()
 }
 const addReadId = (id: string) => {
   readIds.value = uniqueIds([...readIds.value, id])
@@ -323,15 +304,9 @@ const handleDocumentClick = (event: MouseEvent) => {
 
   closePanel()
 }
-const isEditableShortcutTarget = (target: EventTarget | null) => {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-
-  return Boolean(target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]'))
-}
 const handleDocumentKeydown = (event: KeyboardEvent) => {
   if (
+    event.defaultPrevented ||
     event.repeat ||
     event.isComposing ||
     event.ctrlKey ||
@@ -340,7 +315,8 @@ const handleDocumentKeydown = (event: KeyboardEvent) => {
     !event.shiftKey ||
     !isArticlePage.value ||
     event.key.toLowerCase() !== 'r' ||
-    isEditableShortcutTarget(event.target)
+    isEditableShortcutTarget(event.target) ||
+    (event.target instanceof Element && Boolean(event.target.closest('[aria-modal="true"]:not(#site-control-panel)')))
   ) {
     return
   }
@@ -348,19 +324,6 @@ const handleDocumentKeydown = (event: KeyboardEvent) => {
   event.preventDefault()
   toggleReadingMode()
 }
-
-watch(
-  () => route.path,
-  () => {
-    if (!isArticlePage.value) {
-      readingMode.value = false
-    }
-
-    syncReadingModeClass()
-  }
-)
-
-watch(readingMode, syncReadingModeClass)
 
 watch(open, async (isOpen) => {
   if (!isOpen || !import.meta.client) {
@@ -379,14 +342,11 @@ onMounted(() => {
   calendarToday.value = formatDateKey(new Date())
   readIds.value = readStoredIds(readStorageKey)
   dismissedIds.value = readStoredIds(dismissedStorageKey)
-  readingMode.value = localStorage.getItem(readingModeStorageKey) === '1' && isArticlePage.value
-  syncReadingModeClass()
   document.addEventListener('click', handleDocumentClick)
   document.addEventListener('keydown', handleDocumentKeydown)
 })
 
 onBeforeUnmount(() => {
-  document.documentElement.classList.remove('reader-mode')
   document.removeEventListener('click', handleDocumentClick)
   document.removeEventListener('keydown', handleDocumentKeydown)
 })
@@ -642,12 +602,13 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="grid min-h-28 content-center justify-items-center gap-2 border p-(--space-2) text-center transition-colors duration-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
-                  :class="readingMode && isArticlePage ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper'"
+                  :class="isReadingMode ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper'"
                   :disabled="!isArticlePage"
-                  :aria-pressed="readingMode && isArticlePage"
+                  :aria-pressed="isReadingMode"
+                  aria-keyshortcuts="Shift+R"
                   @click="toggleReadingMode"
                 >
-                  <Icon :name="readingMode && isArticlePage ? 'lucide:book-open-check' : 'lucide:book-open'" mode="svg" class="h-7 w-7" aria-hidden="true" />
+                  <Icon :name="isReadingMode ? 'lucide:book-open-check' : 'lucide:book-open'" mode="svg" class="h-7 w-7" aria-hidden="true" />
                   <span class="text-sm font-bold leading-tight">{{ readingModeLabel }}</span>
                   <span class="text-[11px] font-bold uppercase tracking-normal opacity-70">
                     Shift + R
@@ -691,20 +652,5 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
 
-    <ClientOnly>
-      <Teleport to="body">
-        <Transition name="dialog">
-          <button
-            v-if="readingMode && isArticlePage"
-            type="button"
-            class="dialog-panel fixed right-(--space-3) bottom-(--space-3) z-40 inline-flex min-h-11 items-center gap-2 rounded-token border border-ink bg-ink px-(--space-2) text-sm font-bold text-paper transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none max-[520px]:right-(--space-2) max-[520px]:bottom-(--space-2)"
-            @click="setReadingMode(false)"
-          >
-            <Icon name="lucide:book-x" mode="svg" class="h-4 w-4" aria-hidden="true" />
-            退出阅读模式
-          </button>
-        </Transition>
-      </Teleport>
-    </ClientOnly>
   </div>
 </template>

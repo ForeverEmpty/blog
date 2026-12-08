@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { AdminStat, AdminVisitStats, ManagedArticle, ManagedComment, ManagedProject } from '~/types/admin'
+import type { AdminOverviewComments, AdminOverviewData, AdminStat, AdminVisitStats } from '~/types/admin'
 
 const props = defineProps<{
   stats: AdminStat[]
-  latestArticles: ManagedArticle[]
-  latestProjects: ManagedProject[]
-  latestComments: ManagedComment[]
+  latestArticles: AdminOverviewData['latestArticles']
+  latestProjects: AdminOverviewData['latestProjects']
+  latestComments: AdminOverviewComments['latestComments']
   commentsLoading: boolean
   commentsError: string
   visitStats: AdminVisitStats

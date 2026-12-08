@@ -1,7 +1,7 @@
 import type { ManagedMediaAsset } from '~/types/admin'
 import type { AdminEditContext } from './types'
 
-export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs, requestAdminConfirmation }: AdminEditContext) => {
+export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, requestAdminConfirmation }: AdminEditContext) => {
   const { data: sourceMediaAssets, refresh: refreshSourceMediaAssets } = useAsyncData('admin-api-media', () =>
     adminFetch<ManagedMediaAsset[]>('/api/admin/media').catch(() => []),
     {
@@ -15,7 +15,6 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs,
   const mediaError = ref('')
   const mediaAssets = ref<ManagedMediaAsset[]>(sourceMediaAssets.value)
 
-  const mediaLoaded = ref(false)
 
   const refreshMedia = async () => {
     mediaError.value = ''
@@ -23,7 +22,6 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs,
     try {
       await refreshSourceMediaAssets()
       mediaAssets.value = sourceMediaAssets.value || []
-      mediaLoaded.value = true
     } catch {
       mediaError.value = '媒体读取失败，请检查 public/media 权限或服务端日志。'
     }
@@ -51,7 +49,6 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs,
 
       const uploadedNames = new Set(uploaded.map((asset) => asset.name))
       mediaAssets.value = [...uploaded, ...mediaAssets.value.filter((asset) => !uploadedNames.has(asset.name))]
-      void refreshLogs()
       setAdminNotice(`已上传 ${uploaded.length} 个媒体文件。`)
     } catch {
       mediaError.value = '媒体上传失败，仅支持图片、视频和音频，单文件最大 30MB。'
@@ -79,7 +76,6 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs,
         method: 'DELETE'
       })
       mediaAssets.value = mediaAssets.value.filter((item) => item.name !== asset.name)
-      void refreshLogs()
       setAdminNotice('媒体文件已删除。')
     } catch {
       mediaError.value = '媒体删除失败。'
@@ -115,7 +111,6 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs,
 
       const deletedNames = new Set(assets.map((asset) => asset.name))
       mediaAssets.value = mediaAssets.value.filter((item) => !deletedNames.has(item.name))
-      void refreshLogs()
       setAdminNotice(`已删除 ${assets.length} 个媒体文件。`)
     } catch {
       mediaError.value = '媒体批量删除失败。'
@@ -128,7 +123,6 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, refreshLogs,
     mediaUploading,
     mediaError,
     mediaAssets,
-    mediaLoaded,
     refreshMedia,
     uploadMedia,
     deleteMedia,

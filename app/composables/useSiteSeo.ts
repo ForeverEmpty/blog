@@ -1,10 +1,17 @@
 type SiteSeoJsonLd = Record<string, unknown> | Record<string, unknown>[]
 
+type SiteSeoImage = {
+  url: string
+  width: number
+  height: number
+  alt?: string
+}
+
 type SiteSeoOptions = {
   title?: string
   description?: string
   path?: string
-  image?: string
+  image?: SiteSeoImage
   type?: 'website' | 'article'
   noindex?: boolean
   jsonLd?: SiteSeoJsonLd
@@ -42,7 +49,8 @@ export const useSiteSeo = (options: SiteSeoOptions = {}) => {
   const appConfig = useAppConfig()
   const canonicalPath = options.path || route.path || '/'
   const canonicalUrl = useAbsoluteSiteUrl(canonicalPath)
-  const imageUrl = useAbsoluteSiteUrl(options.image || appConfig.seo.defaultImage || '/favicon.ico')
+  const image = options.image ?? appConfig.seo.defaultImage
+  const imageUrl = useAbsoluteSiteUrl(image.url)
   const siteTitle = appConfig.site.name
   const defaultTitle = appConfig.seo.defaultTitle || siteTitle
   const title = options.title || defaultTitle
@@ -60,10 +68,9 @@ export const useSiteSeo = (options: SiteSeoOptions = {}) => {
     ogType: options.type || 'website',
     ogSiteName: appConfig.site.name,
     ogImage: imageUrl,
-    twitterCard: 'summary_large_image',
-    twitterTitle: title,
-    twitterDescription: description,
-    twitterImage: imageUrl
+    ogImageWidth: image.width,
+    ogImageHeight: image.height,
+    ogImageAlt: image.alt
   })
 
   useHead({
