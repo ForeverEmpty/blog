@@ -106,7 +106,7 @@ const copyMarkdownLabel = computed(() => {
     return "复制失败";
   }
 
-  return "复制全文 Markdown";
+  return "复制正文 Markdown";
 });
 const resetCopyMarkdownStatus = () => {
   if (copyMarkdownTimer) {
