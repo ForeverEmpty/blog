@@ -1,6 +1,7 @@
 allowBuilds:
   "@parcel/watcher": true
-  better-sqlite3: true
+  # better-sqlite3 13 ships native binaries and does not require node-gyp on install.
+  better-sqlite3: false
   esbuild: true
   sharp: true
   vue-demi: true

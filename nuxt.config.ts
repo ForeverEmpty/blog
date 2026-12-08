@@ -4,9 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineNuxtConfig({
   alias: {
-    pinia: fileURLToPath(
-      new URL("./node_modules/pinia/dist/pinia.mjs", import.meta.url),
-    ),
+    pinia: fileURLToPath(import.meta.resolve("pinia")),
   },
   compatibilityDate: "2025-07-15",
   css: ["~/assets/css/index.css"],
@@ -95,6 +93,8 @@ export default defineNuxtConfig({
   seo: {
     automaticTwitterTags: false,
   },
+  aiReady: false,
+  skewProtection: false,
   robots: {
     sitemap: ["/sitemap.xml"],
     disallow: ["/admin", "/admin/**", "/api/admin", "/api/admin/**"],
