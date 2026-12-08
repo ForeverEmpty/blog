@@ -1,5 +1,7 @@
-export default defineNitroPlugin((nitroApp) => {
-  nitroApp.hooks.hook("render:html", (html, { event }) => {
+import type { RendererPlugin } from "nuxt/server";
+
+export default (({ hooks }) => {
+  hooks.hook("render:html", (html) => {
     const code = `
 (() => {
   try {
@@ -16,4 +18,4 @@ export default defineNitroPlugin((nitroApp) => {
 `.trim();
     html.head.push(`<script>${code}</script>`);
   });
-});
+}) satisfies RendererPlugin;
