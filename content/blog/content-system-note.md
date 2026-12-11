@@ -5,15 +5,16 @@ date: 2026-05-23
 author: Chanko
 authorUrl: /about
 category: "开发记录"
-views: 6
-workflowStatus: published
-published: true
+views: 14
+workflowStatus: archived
+published: false
 locked: false
 pinned: false
 tags:
   - "Nuxt Content"
   - ChankoBlog
 ---
+
 
 这篇文章用于验证 ChankoBlog 的内容系统接入：文章数据来自 `content/blog`，页面由 Nuxt Content 查询和渲染。
 

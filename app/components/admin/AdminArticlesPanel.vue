@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ArticlePublishCheck, ArticleWorkflowStatus, ManagedArticle, ManagedArticleAutosave, ManagedArticleVersion, PreviewArticle } from '~/types/admin'
-import { parseMarkdownPreviewBlocks } from '~/utils/adminMarkdownPreview'
+import { useMarkdownScrollSync } from '~/composables/admin/useMarkdownScrollSync'
+import { toSelectOptions } from '~/utils/selectOptions'
 
 const props = defineProps<{
   managedArticles: ManagedArticle[]
@@ -23,6 +24,9 @@ const props = defineProps<{
   articleVersions: ManagedArticleVersion[]
   articleAutosaves: ManagedArticleAutosave[]
   autosaveStatus: string
+  generatedDescription: string
+  descriptionGenerating: boolean
+  descriptionGenerationError: string
 }>()
 
 const emit = defineEmits<{
@@ -36,6 +40,9 @@ const emit = defineEmits<{
   selectArticleAutosave: [autosave: ManagedArticleAutosave]
   deleteArticleAutosave: [autosave: ManagedArticleAutosave]
   saveDraft: []
+  generateDescription: []
+  applyGeneratedDescription: []
+  discardGeneratedDescription: []
   exportBackup: []
 }>()
 
@@ -54,6 +61,17 @@ const draftWorkflowStatus = defineModel<ArticleWorkflowStatus>('draftWorkflowSta
 const draftLocked = defineModel<boolean>('draftLocked', { required: true })
 const draftPinned = defineModel<boolean>('draftPinned', { required: true })
 const draftMarkdown = defineModel<string>('draftMarkdown', { required: true })
+
+const articleCategoryOptions = computed(() => [{ value: 'all', label: '全部分类' }, ...toSelectOptions(props.articleCategories)])
+const articleTagOptions = computed(() => [{ value: 'all', label: '全部标签' }, ...toSelectOptions(props.articleTags)])
+const articleStateOptions = computed(() => [
+  { value: 'all', label: '全部状态' },
+  ...props.articleWorkflowOptions,
+  { value: 'locked', label: '已上锁' },
+  { value: 'unlocked', label: '未上锁' },
+  { value: 'pinned', label: '已置顶' },
+  { value: 'unpinned', label: '未置顶' }
+])
 
 type MarkdownTemplate = {
   label: string
@@ -121,7 +139,6 @@ const editorPreviewGridStyle = computed(() => ({
   '--editor-group-height': 'min(880px, calc(100vh - 128px))',
   '--editor-panel-height': 'min(430px, calc((100vh - 160px) / 2))'
 }))
-const markdownPreviewBlocks = computed(() => parseMarkdownPreviewBlocks(draftMarkdown.value))
 const isScheduledArticleReady = (article: Pick<ManagedArticle, 'scheduledAt'>) => {
   if (!article.scheduledAt) {
     return false
@@ -156,15 +173,6 @@ const workflowStatusClass = (status: ArticleWorkflowStatus) => {
   }
 
   return 'border-line bg-paper text-muted'
-}
-const emitWorkflowStatusChange = (article: ManagedArticle, event: Event) => {
-  const target = event.target
-
-  if (!(target instanceof HTMLSelectElement)) {
-    return
-  }
-
-  emit('setArticleWorkflowStatus', article, target.value as ArticleWorkflowStatus)
 }
 const visibleVersions = computed(() => (
   props.selectedArticleId === 'new'
@@ -343,6 +351,7 @@ const customMarkdownTemplatesResult = computed(() => {
 })
 
 const customMarkdownTemplateGroups = computed(() => customMarkdownTemplatesResult.value.groups)
+const templateGroupOptions = computed(() => toSelectOptions(customMarkdownTemplateGroups.value.map(({ group }) => group)))
 const customMarkdownTemplates = computed(() => customMarkdownTemplatesResult.value.templates)
 const customMarkdownTemplatesError = computed(() => customMarkdownTemplatesResult.value.error)
 const markdownTemplateGroups = computed(() => [
@@ -462,7 +471,6 @@ const updateMarkdownSelection = async (
 
   nextTextarea.focus()
   nextTextarea.setSelectionRange(selectionStart, selectionEnd)
-  await syncPreviewAfterCursorMove()
 }
 
 const undoMarkdownProgrammaticEdit = async (event: KeyboardEvent) => {
@@ -861,118 +869,8 @@ const articleScheduleLabel = (article: Pick<ManagedArticle, 'workflowStatus' | '
     : ''
 )
 
-const getMarkdownLineAtCursor = (textarea: HTMLTextAreaElement) => {
-  const cursorIndex = textarea.selectionStart ?? 0
-
-  return textarea.value.slice(0, cursorIndex).split('\n').length
-}
-
-const getMarkdownLineAtEditorScroll = (textarea: HTMLTextAreaElement) => {
-  const lineHeight = Number.parseFloat(window.getComputedStyle(textarea).lineHeight) || 26
-
-  return Math.max(1, Math.floor(textarea.scrollTop / lineHeight) + 1)
-}
-
-const getMarkdownBlockIndexAtLine = (line: number) => {
-  const blocks = markdownPreviewBlocks.value
-  const exactIndex = blocks.findIndex((block) => line >= block.startLine && line <= block.endLine)
-
-  if (exactIndex >= 0) {
-    return exactIndex
-  }
-
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index]
-
-    if (block && block.startLine < line) {
-      return index
-    }
-  }
-
-  return blocks.length > 0 ? 0 : -1
-}
-
-const getPreviewBlockElements = (preview: HTMLElement) => {
-  const contentRoot = preview.querySelector<HTMLElement>('[data-content-id], [data-content-body]')
-
-  if (!contentRoot) {
-    return []
-  }
-
-  return Array.from(contentRoot.children).filter((element): element is HTMLElement => (
-    element instanceof HTMLElement &&
-    element.offsetHeight > 0 &&
-    element.tagName.toLowerCase() !== 'script' &&
-    element.tagName.toLowerCase() !== 'style'
-  ))
-}
-
-const syncPreviewToMarkdownLine = (line: number) => {
-  if (!import.meta.client) {
-    return
-  }
-
-  const preview = previewScroller.value
-
-  if (!preview) {
-    return
-  }
-
-  const markdownBlockIndex = getMarkdownBlockIndexAtLine(line)
-  const previewBlocks = getPreviewBlockElements(preview)
-
-  if (markdownBlockIndex < 0 || previewBlocks.length === 0) {
-    preview.scrollTop = 0
-    return
-  }
-
-  const targetIndex = Math.min(markdownBlockIndex, previewBlocks.length - 1)
-  const target = previewBlocks[targetIndex]
-
-  if (!target) {
-    return
-  }
-
-  const previewRect = preview.getBoundingClientRect()
-  const targetRect = target.getBoundingClientRect()
-  const maxPreviewScroll = Math.max(0, preview.scrollHeight - preview.clientHeight)
-  const targetScrollTop = preview.scrollTop + targetRect.top - previewRect.top - 16
-
-  preview.scrollTop = Math.min(maxPreviewScroll, Math.max(0, targetScrollTop))
-}
-
-const syncPreviewToMarkdownCursor = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  const textarea = markdownTextarea.value
-
-  if (!textarea) {
-    return
-  }
-
-  syncPreviewToMarkdownLine(getMarkdownLineAtCursor(textarea))
-}
-
-const syncPreviewAfterCursorMove = async () => {
-  await nextTick()
-  syncPreviewToMarkdownCursor()
-}
-
-const syncPreviewAfterEditorScroll = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  const textarea = markdownTextarea.value
-
-  if (!textarea) {
-    return
-  }
-
-  syncPreviewToMarkdownLine(getMarkdownLineAtEditorScroll(textarea))
-}
+const resetMarkdownScroll = useMarkdownScrollSync(markdownTextarea, previewScroller, () => props.previewValue)
+watch(() => props.selectedArticleId, resetMarkdownScroll, { flush: 'post' })
 
 const scrollEditorIntoView = () => {
   if (!import.meta.client) {
@@ -980,8 +878,8 @@ const scrollEditorIntoView = () => {
   }
 
   editorPreviewGrid.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'center',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    block: 'nearest',
     inline: 'nearest'
   })
 }
@@ -1031,14 +929,6 @@ onMounted(() => {
   }, 30_000)
 })
 
-watch(
-  () => props.previewValue,
-  async () => {
-    await nextTick()
-    syncPreviewToMarkdownCursor()
-  }
-)
-
 onBeforeUnmount(() => {
   stopEditorPreviewResize()
 
@@ -1070,41 +960,9 @@ onBeforeUnmount(() => {
               placeholder="关键词 category= tag= title="
             >
           </label>
-          <label class="grid gap-1 text-[12px] font-bold uppercase tracking-normal text-muted">
-            Category
-            <select v-model="articleCategoryFilter" class="min-h-10 border border-line bg-paper px-(--space-1) text-sm text-ink outline-none focus:border-ink">
-              <option value="all">全部分类</option>
-              <option v-for="category in props.articleCategories" :key="category" :value="category">
-                {{ category }}
-              </option>
-            </select>
-          </label>
-          <label class="grid gap-1 text-[12px] font-bold uppercase tracking-normal text-muted">
-            Tag
-            <select v-model="articleTagFilter" class="min-h-10 border border-line bg-paper px-(--space-1) text-sm text-ink outline-none focus:border-ink">
-              <option value="all">全部标签</option>
-              <option v-for="tag in props.articleTags" :key="tag" :value="tag">
-                {{ tag }}
-              </option>
-            </select>
-          </label>
-          <label class="grid gap-1 text-[12px] font-bold uppercase tracking-normal text-muted">
-            State
-            <select v-model="articleStateFilter" class="min-h-10 border border-line bg-paper px-(--space-1) text-sm text-ink outline-none focus:border-ink">
-              <option value="all">全部状态</option>
-              <option
-                v-for="option in props.articleWorkflowOptions"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-              <option value="locked">已上锁</option>
-              <option value="unlocked">未上锁</option>
-              <option value="pinned">已置顶</option>
-              <option value="unpinned">未置顶</option>
-            </select>
-          </label>
+          <AppSelect v-model="articleCategoryFilter" :options="articleCategoryOptions" label="Category" size="md" searchable search-placeholder="搜索分类" />
+          <AppSelect v-model="articleTagFilter" :options="articleTagOptions" label="Tag" size="md" searchable search-placeholder="搜索标签" />
+          <AppSelect v-model="articleStateFilter" :options="articleStateOptions" label="State" size="md" />
         </div>
 
         <div class="flex flex-wrap gap-(--space-1)">
@@ -1165,21 +1023,15 @@ onBeforeUnmount(() => {
               </span>
             </button>
             <div class="flex flex-wrap gap-(--space-1)">
-              <select
-                class="min-h-9 border border-line bg-paper px-(--space-1) text-[13px] font-bold text-ink outline-none focus:border-ink"
-                :value="getArticleWorkflowStatus(article)"
+              <AppSelect
+                size="sm"
+                class="min-w-26 font-bold"
+                :model-value="getArticleWorkflowStatus(article)"
+                :options="props.articleWorkflowOptions"
                 :disabled="props.saving"
                 :aria-label="`切换文章工作流：${article.title}`"
-                @change="emitWorkflowStatusChange(article, $event)"
-              >
-                <option
-                  v-for="option in props.articleWorkflowOptions"
-                  :key="`${article.id}-${option.value}`"
-                  :value="option.value"
-                >
-                  {{ option.label }}
-                </option>
-              </select>
+                @update:model-value="emit('setArticleWorkflowStatus', article, $event)"
+              />
               <AppButton size="sm" :disabled="props.saving" @click="emit('toggleArticleLock', article)">
                 <Icon :name="article.locked ? 'lucide:lock-open' : 'lucide:lock'" mode="svg" class="h-4 w-4" aria-hidden="true" />
                 {{ article.locked ? '解锁' : '上锁' }}
@@ -1308,26 +1160,29 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          摘要
-          <textarea v-model="draftDescription" rows="3" class="resize-y border border-line bg-paper p-(--space-2) text-base leading-[1.6] text-ink outline-none focus:border-ink" />
-        </label>
+        <div class="grid gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="admin-article-description" class="text-sm font-bold text-muted">摘要</label>
+            <AppButton size="sm" :loading="props.descriptionGenerating" :disabled="!draftMarkdown.trim()" @click="emit('generateDescription')">
+              <Icon v-if="!props.descriptionGenerating" name="lucide:sparkles" mode="svg" class="h-4 w-4" aria-hidden="true" />
+              {{ props.descriptionGenerating ? '正在生成摘要' : 'AI 生成摘要' }}
+            </AppButton>
+          </div>
+          <textarea id="admin-article-description" v-model="draftDescription" rows="3" class="resize-y border border-line bg-paper p-(--space-2) text-base leading-[1.6] text-ink outline-none focus:border-ink" />
+          <p v-if="props.descriptionGenerationError" class="m-0 text-sm text-muted" role="alert">{{ props.descriptionGenerationError }}</p>
+          <div v-if="props.generatedDescription" class="grid gap-2 border border-line bg-code-surface p-(--space-2)" aria-label="AI 摘要建议" role="region">
+            <p class="m-0 whitespace-pre-wrap break-words text-sm leading-relaxed text-ink" aria-live="polite">{{ props.generatedDescription }}</p>
+            <div class="flex flex-wrap gap-2">
+              <AppButton size="sm" variant="solid" @click="emit('applyGeneratedDescription')">使用此摘要</AppButton>
+              <AppButton size="sm" variant="text" @click="emit('discardGeneratedDescription')">忽略</AppButton>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="grid gap-(--space-1)">
         <div class="flex flex-wrap items-end gap-(--space-1)">
-          <label class="grid min-w-50 gap-1 text-[12px] font-bold uppercase tracking-normal text-muted">
-            工作流
-            <select v-model="draftWorkflowStatus" class="min-h-11 border border-line bg-paper px-(--space-2) text-sm font-bold text-ink outline-none focus:border-ink">
-              <option
-                v-for="option in props.articleWorkflowOptions"
-                :key="`editor-${option.value}`"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
+          <AppSelect v-model="draftWorkflowStatus" :options="props.articleWorkflowOptions" label="工作流" size="md" class="min-w-50 font-bold" />
           <label
             v-if="draftWorkflowStatus === 'scheduled'"
             class="grid min-w-64 gap-1 text-[12px] font-bold uppercase tracking-normal text-muted"
@@ -1533,15 +1388,15 @@ onBeforeUnmount(() => {
             >
               <div class="grid gap-2 border border-line bg-code-surface p-(--space-2)">
                 <div class="grid grid-cols-[minmax(120px,0.7fr)_minmax(140px,1fr)_minmax(140px,1fr)_minmax(140px,1fr)] gap-2 max-[920px]:grid-cols-2 max-[560px]:grid-cols-1">
-                  <label class="grid gap-1 text-[12px] font-bold text-muted">
-                    分组
-                    <input
-                      v-model="customMarkdownTemplateForm.group"
-                      list="custom-markdown-template-groups"
-                      class="min-h-10 border border-line bg-paper px-2 text-sm text-ink outline-none focus:border-ink"
-                      type="text"
-                    >
-                  </label>
+                  <AppSelect
+                    v-model="customMarkdownTemplateForm.group"
+                    :options="templateGroupOptions"
+                    label="分组"
+                    size="md"
+                    placeholder="搜索或输入分组"
+                    editable
+                    @edit="customMarkdownTemplateForm.group = $event"
+                  />
                   <label class="grid gap-1 text-[12px] font-bold text-muted">
                     名称
                     <input
@@ -1579,13 +1434,6 @@ onBeforeUnmount(() => {
                     placeholder="::tip&#10;{selection}&#10;::&#10;{cursor}"
                   />
                 </label>
-                <datalist id="custom-markdown-template-groups">
-                  <option
-                    v-for="group in customMarkdownTemplateGroups"
-                    :key="`custom-markdown-template-group-option-${group.group}`"
-                    :value="group.group"
-                  />
-                </datalist>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <label class="inline-flex min-h-9 items-center gap-2 text-[13px] font-bold text-muted">
                     <input
@@ -1665,16 +1513,12 @@ onBeforeUnmount(() => {
           </div>
           <textarea
             ref="markdownTextarea"
+            aria-label="文章 Markdown 正文"
             v-model="draftMarkdown"
             class="h-full min-h-0 resize-none overflow-auto overscroll-contain border-0 bg-code-surface p-(--space-3) font-mono text-[15px] leading-[1.75] text-code-text outline-none"
             spellcheck="false"
-            @click="scrollEditorIntoView(); syncPreviewAfterCursorMove()"
             @focus="scrollEditorIntoView"
             @keydown="undoMarkdownProgrammaticEdit"
-            @keyup="syncPreviewAfterCursorMove"
-            @input="syncPreviewAfterCursorMove"
-            @select="syncPreviewAfterCursorMove"
-            @scroll="syncPreviewAfterEditorScroll"
           />
         </section>
 
@@ -1698,7 +1542,9 @@ onBeforeUnmount(() => {
           </div>
           <article
             ref="previewScroller"
-            class="relative h-full min-h-0 overflow-auto overscroll-contain px-(--space-3) py-(--space-4) max-[760px]:px-(--space-2)"
+            tabindex="0"
+            aria-label="文章预览滚动区"
+            class="relative h-full min-h-0 overflow-auto overscroll-contain [overflow-anchor:none] px-(--space-3) py-(--space-4) max-[760px]:px-(--space-2)"
           >
             <header class="grid gap-(--space-2)">
               <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">

@@ -4,7 +4,10 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 
 import pg from 'pg'
 
-import { ensureAdminDatabase } from './adminDatabase'
+import { inAdminDatabaseTransaction } from './adminDatabaseConnection'
+import type { AdminDatabaseClient } from './adminDatabaseConnection'
+import { withAdminDatabase } from './adminDatabaseRouter'
+import { adminLogColumns, articleAutosaveColumns, articleVersionColumns, upsertDatabaseRows } from './adminDatabaseRows'
 import { writeAtomicFile } from './atomicFile'
 
 export type AdminBackupFile = {
@@ -151,19 +154,12 @@ export const normalizeAdminBackupScope = (value: unknown): AdminBackupScope => (
 )
 
 const getWalinePostgresConfig = () => ({
+  connectionTimeoutMillis: 2_000,
   host: process.env.WALINE_POSTGRES_HOST || process.env.PG_HOST || '127.0.0.1',
   port: Number(process.env.WALINE_POSTGRES_PORT || process.env.PG_PORT || 5432),
   database: process.env.WALINE_POSTGRES_DB || process.env.PG_DB || 'waline',
   user: process.env.WALINE_POSTGRES_USER || process.env.PG_USER || 'waline',
   password: process.env.WALINE_POSTGRES_PASSWORD || process.env.PG_PASSWORD || 'waline-local-password'
-})
-
-const getAdminPostgresConfig = () => ({
-  host: process.env.ADMIN_POSTGRES_HOST || process.env.WALINE_POSTGRES_HOST || process.env.PG_HOST || '127.0.0.1',
-  port: Number(process.env.ADMIN_POSTGRES_PORT || process.env.WALINE_POSTGRES_PORT || process.env.PG_PORT || 5432),
-  database: process.env.ADMIN_POSTGRES_DB || process.env.WALINE_POSTGRES_DB || process.env.PG_DB || 'waline',
-  user: process.env.ADMIN_POSTGRES_USER || process.env.WALINE_POSTGRES_USER || process.env.PG_USER || 'waline',
-  password: process.env.ADMIN_POSTGRES_PASSWORD || process.env.WALINE_POSTGRES_PASSWORD || process.env.PG_PASSWORD || 'waline-local-password'
 })
 
 const withBackupClient = async <T>(
@@ -289,14 +285,14 @@ const readDirectoryFiles = async (root: BackupRoot, directory = root.base): Prom
   return files
 }
 
-const readTableRows = async (client: pg.Client, tableName: string) => {
+const readTableRows = async (client: AdminDatabaseClient, tableName: string) => {
   const result = await client.query(`SELECT * FROM ${tableName}`)
 
   return result.rows as Record<string, unknown>[]
 }
 
 const readOptionalTableRows = async (
-  client: pg.Client,
+  client: AdminDatabaseClient,
   tableName: string,
   errors: string[]
 ) => {
@@ -329,15 +325,9 @@ const createDatabaseBackup = async (scope: AdminBackupScope = 'full'): Promise<A
 
   if (scope === 'full' || scope === 'articles') {
     try {
-      await ensureAdminDatabase()
-      await withBackupClient(getAdminPostgresConfig(), async (client) => {
-        const [articleVersions, articleAutosaves] = await Promise.all([
-          readOptionalTableRows(client, 'article_versions', database.errors),
-          readOptionalTableRows(client, 'article_autosaves', database.errors)
-        ])
-
-        database.articleVersions = articleVersions
-        database.articleAutosaves = articleAutosaves
+      await withAdminDatabase(async (client) => {
+        database.articleVersions = await readOptionalTableRows(client, 'article_versions', database.errors)
+        database.articleAutosaves = await readOptionalTableRows(client, 'article_autosaves', database.errors)
 
         if (scope === 'full') {
           database.adminLogs = await readOptionalTableRows(client, 'admin_logs', database.errors)
@@ -528,8 +518,6 @@ const getRestorePreviewFile = async (file: AdminBackupFile): Promise<AdminBackup
   }
 }
 
-const quoteIdentifier = (value: string) => `"${value.replace(/"/g, '""')}"`
-
 const walineCommentColumns = new Set([
   'id',
   'pid',
@@ -556,81 +544,11 @@ const walineCommentColumns = new Set([
   'updatedat',
   'insertedat'
 ])
-const adminLogColumns = new Set(['id', 'action', 'target_type', 'target_id', 'message', 'payload', 'created_at'])
-const articleVersionColumns = new Set([
-  'id',
-  'slug',
-  'title',
-  'description',
-  'date',
-  'scheduled_at',
-  'author',
-  'author_url',
-  'category',
-  'workflow_status',
-  'published',
-  'locked',
-  'pinned',
-  'views',
-  'tags',
-  'markdown',
-  'action',
-  'created_at'
-])
-const articleAutosaveColumns = new Set([
-  'slug',
-  'title',
-  'description',
-  'date',
-  'scheduled_at',
-  'author',
-  'author_url',
-  'category',
-  'workflow_status',
-  'published',
-  'locked',
-  'pinned',
-  'views',
-  'tags',
-  'markdown',
-  'updated_at'
-])
-
 const normalizeDatabaseRows = (rows: unknown) => (
   Array.isArray(rows)
     ? rows.filter((row): row is Record<string, unknown> => typeof row === 'object' && row !== null)
     : []
 )
-
-const upsertRows = async (
-  client: pg.Client,
-  tableName: string,
-  rows: Record<string, unknown>[],
-  allowedColumns: Set<string>,
-  conflictColumns: string[]
-) => {
-  for (const row of rows) {
-    const columns = Object.keys(row).filter((column) => allowedColumns.has(column) && row[column] !== undefined)
-
-    if (columns.length === 0 || !conflictColumns.every((column) => columns.includes(column))) {
-      continue
-    }
-
-    const values = columns.map((column) => row[column])
-    const placeholders = columns.map((_, index) => `$${index + 1}`)
-    const updateColumns = columns.filter((column) => !conflictColumns.includes(column))
-    const updateClause = updateColumns.length > 0
-      ? `DO UPDATE SET ${updateColumns.map((column) => `${quoteIdentifier(column)} = EXCLUDED.${quoteIdentifier(column)}`).join(', ')}`
-      : 'DO NOTHING'
-
-    await client.query(
-      `INSERT INTO ${tableName} (${columns.map(quoteIdentifier).join(', ')})
-       VALUES (${placeholders.join(', ')})
-       ON CONFLICT (${conflictColumns.map(quoteIdentifier).join(', ')}) ${updateClause}`,
-      values
-    )
-  }
-}
 
 const restoreDatabaseBackup = async (database?: AdminBackupDatabase) => {
   if (!database) {
@@ -649,17 +567,16 @@ const restoreDatabaseBackup = async (database?: AdminBackupDatabase) => {
 
   if (walineComments.length > 0) {
     await withBackupClient(getWalinePostgresConfig(), (client) =>
-      upsertRows(client, 'wl_comment', walineComments, walineCommentColumns, ['id'])
+      upsertDatabaseRows(client, 'wl_comment', walineComments, walineCommentColumns, ['id'])
     )
   }
 
   if (adminLogs.length > 0 || articleVersions.length > 0 || articleAutosaves.length > 0) {
-    await ensureAdminDatabase()
-    await withBackupClient(getAdminPostgresConfig(), async (client) => {
-      await upsertRows(client, 'admin_logs', adminLogs, adminLogColumns, ['id'])
-      await upsertRows(client, 'article_versions', articleVersions, articleVersionColumns, ['id'])
-      await upsertRows(client, 'article_autosaves', articleAutosaves, articleAutosaveColumns, ['slug'])
-    })
+    await withAdminDatabase(client => inAdminDatabaseTransaction(client, async () => {
+      await upsertDatabaseRows(client, 'admin_logs', adminLogs, adminLogColumns, ['id'])
+      await upsertDatabaseRows(client, 'article_versions', articleVersions, articleVersionColumns, ['id'])
+      await upsertDatabaseRows(client, 'article_autosaves', articleAutosaves, articleAutosaveColumns, ['slug'])
+    }))
   }
 
   return {

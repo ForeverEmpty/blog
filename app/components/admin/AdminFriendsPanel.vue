@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ManagedFriend } from '~/types/admin'
+import { toSelectOptions } from '~/utils/selectOptions'
 
 const props = defineProps<{
   friends: ManagedFriend[]
@@ -46,6 +47,9 @@ const friendReviewNote = defineModel<string>('friendReviewNote', { required: tru
 const friendFeatured = defineModel<boolean>('friendFeatured', { required: true })
 const friendOrder = defineModel<number>('friendOrder', { required: true })
 const friendStatus = defineModel<ManagedFriend['status']>('friendStatus', { required: true })
+
+const statusOptions = toSelectOptions(['待审核', '已通过', '已拒绝'] as const)
+const statusFilterOptions = [{ value: 'all', label: '全部' }, ...statusOptions]
 
 const isImageIcon = (icon?: string) => Boolean(icon && (/^(https?:)?\/\//.test(icon) || icon.startsWith('/')))
 const parseFriendTags = (value: string) => (
@@ -225,15 +229,7 @@ const formatTime = (value: string) => {
             placeholder="名称、链接、联系方式、备注、分类、标签"
           >
         </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          审核状态
-          <select v-model="friendStatusFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="all">全部</option>
-            <option value="待审核">待审核</option>
-            <option value="已通过">已通过</option>
-            <option value="已拒绝">已拒绝</option>
-          </select>
-        </label>
+        <AppSelect v-model="friendStatusFilter" :options="statusFilterOptions" label="审核状态" />
       </div>
     </div>
 
@@ -283,14 +279,7 @@ const formatTime = (value: string) => {
             :suggestions="friendCategorySuggestions"
             clear-label="清空友链分类"
           />
-          <label class="grid gap-2 text-sm font-bold text-muted">
-            状态
-            <select v-model="friendStatus" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-              <option value="待审核">待审核</option>
-              <option value="已通过">已通过</option>
-              <option value="已拒绝">已拒绝</option>
-            </select>
-          </label>
+          <AppSelect v-model="friendStatus" :options="statusOptions" label="状态" />
           <label class="grid gap-2 text-sm font-bold text-muted">
             简介
             <input v-model="friendIntro" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">

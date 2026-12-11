@@ -38,7 +38,7 @@ ChankoBlog 是一个基于 Nuxt 4 的内容驱动个人博客。它以 Markdown 
 - Node.js 22.22.3+（22.x）、24.15.0+（24.x）或 26+
 - pnpm 9+
 - Docker / Docker Compose，用于本地或服务器部署 Waline 与 PostgreSQL
-- PostgreSQL 16，用于 Waline 评论、后台日志、文章历史和自动保存
+- PostgreSQL 16，评论和后台分别使用独立容器。后台也可使用 SQLite。
 
 Windows、Linux、macOS 都可以开发；生产部署建议使用 Linux 服务器。
 
@@ -49,6 +49,7 @@ git clone <your-repository-url>
 cd ChankoBlog
 pnpm install
 cp .env.example .env
+pnpm admin-db:up
 pnpm dev
 ```
 
@@ -86,7 +87,7 @@ cp .env.example .env
 | `WALINE_SITE_URL` | Waline 绑定的站点地址。 |
 | `WALINE_SECURE_DOMAINS` | 允许接入评论服务的域名列表。 |
 | `WALINE_POSTGRES_*` | Waline PostgreSQL 连接信息。 |
-| `ADMIN_POSTGRES_*` | 后台日志、版本、自动保存使用的 PostgreSQL；为空时复用 Waline/PG 配置。 |
+| `ADMIN_POSTGRES_*` | 后台日志、版本和自动保存的独立 PostgreSQL，默认连接 `127.0.0.1:5433`。 |
 | `AI_SUMMARY_API_KEY` | AI 摘要 API Key。 |
 | `AI_SUMMARY_ENDPOINT` | AI 摘要接口地址。 |
 | `NOTIFICATION_SMTP_*` | 后台重要通知的邮件发送配置。 |
@@ -114,12 +115,11 @@ openssl rand -base64 32
 │   ├── blog/                    # Markdown 文章
 │   └── about.md                 # 关于页
 ├── data/                        # JSON 数据，如项目、友链、通知、访问统计
-├── docker/                      # Waline/PostgreSQL 初始化脚本
+├── docker/                      # Waline 和独立后台 PostgreSQL 的 Compose 配置及初始化脚本
 ├── public/                      # 静态资源和媒体文件
 ├── server/                      # Nitro API、服务端工具、订阅源、管理接口
 ├── shared/                      # 前后端共享代码
 ├── content.config.ts            # Nuxt Content Collection 定义
-├── docker-compose.waline.yml    # Waline + PostgreSQL
 ├── nuxt.config.ts               # Nuxt 配置
 └── package.json
 ```
@@ -146,20 +146,24 @@ ADMIN_PASSWORD=replace-with-a-strong-password
 ADMIN_SESSION_SECRET=replace-with-at-least-32-random-characters
 ```
 
-### 3. Start Waline and PostgreSQL
+### 3. Start Waline and the admin database
 
-评论和后台部分持久化能力依赖 PostgreSQL。开发环境可以直接使用项目自带的 compose：
+评论和后台的 PostgreSQL 各自独立启动。
 
 ```bash
 pnpm comments:pull
 pnpm comments:up
+pnpm admin-db:up
 ```
 
 服务地址：
 
 - Waline：http://localhost:8360
 - Waline Admin：http://localhost:8360/ui
-- PostgreSQL：localhost:5432
+- Waline PostgreSQL 默认端口 `5432`
+- 后台 PostgreSQL 默认地址 `127.0.0.1:5433`，数据目录为 `.data/admin-postgres`
+
+后台「数据库」面板可选择仅 PostgreSQL、SQLite 兜底或仅 SQLite。SQLite 写入 `.data/admin.sqlite`，运行模式保存在 `.data/admin-database-settings.json`。启用兜底时会尝试将现有 PostgreSQL 记录复制到 SQLite。连接中断后继续使用 SQLite，待 PostgreSQL 恢复后点击「同步记录并切回 PostgreSQL」合并日志、版本和草稿变更。
 
 第一次进入 Waline 后台时，访问：
 
@@ -294,29 +298,31 @@ WALINE_POSTGRES_HOST=127.0.0.1
 WALINE_POSTGRES_PORT=5432
 ```
 
-如果后台持久化使用单独数据库，再配置：
+后台 PostgreSQL 使用以下配置。容器和 Nuxt 进程使用相同的数据库名、用户名和密码。
 
 ```bash
 ADMIN_POSTGRES_DB=chankoblog_admin
 ADMIN_POSTGRES_USER=chankoblog_admin
 ADMIN_POSTGRES_PASSWORD=replace-with-a-strong-db-password
 ADMIN_POSTGRES_HOST=127.0.0.1
-ADMIN_POSTGRES_PORT=5432
+ADMIN_POSTGRES_PORT=5433
 ```
 
-如果不配置 `ADMIN_POSTGRES_*`，后台日志、文章历史和自动保存会复用 `WALINE_POSTGRES_*`。
+旧部署若曾将后台数据写入 Waline 数据库，先在旧部署导出完整备份，再配置独立后台 PostgreSQL 并导入备份。后台日志、文章版本和自动保存会写入新的数据库。
 
-### 4. Start Waline
+### 4. Start Waline and the admin database
 
 ```bash
 pnpm comments:pull
 pnpm comments:up
+pnpm admin-db:up
 ```
 
 确认容器状态：
 
 ```bash
-docker compose -f docker-compose.waline.yml ps
+docker compose --project-directory . -f docker/docker-compose.waline.yml ps
+docker compose --project-directory . -f docker/docker-compose.admin-postgres.yml ps
 ```
 
 生产环境第一次部署后，打开 Waline 注册页：
@@ -613,8 +619,8 @@ pnpm comments:up
 
 - `ADMIN_PASSWORD` 是否配置。
 - `ADMIN_SESSION_SECRET` 是否配置且长度足够。
-- PostgreSQL 是否运行。
-- `ADMIN_POSTGRES_*` 或 `WALINE_POSTGRES_*` 是否正确。
+- 「数据库」面板的当前运行模式。
+- 若使用后台 PostgreSQL，检查独立容器及 `ADMIN_POSTGRES_*` 配置。
 
 ### Comments are not displayed
 
@@ -673,6 +679,8 @@ pnpm dev
 | `pnpm comments:pull` | 拉取 Waline 官方镜像。 |
 | `pnpm comments:up` | 启动 Waline 与 PostgreSQL。 |
 | `pnpm comments:down` | 停止 Waline 与 PostgreSQL。 |
+| `pnpm admin-db:up` | 启动独立的后台 PostgreSQL。 |
+| `pnpm admin-db:down` | 停止后台 PostgreSQL。 |
 
 ## Deployment Checklist
 

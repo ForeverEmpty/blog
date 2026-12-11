@@ -83,7 +83,7 @@ onMounted(load)
         AI 总结
       </h2>
       <p class="m-0 text-sm leading-[1.6] text-muted">
-        控制文章页的 AI 总结，并配置生成摘要使用的 Chat Completions 接口。
+        控制公开文章页的 AI 总结。以下 Chat Completions 配置也供后台文章编辑器手动生成摘要。
       </p>
     </header>
 

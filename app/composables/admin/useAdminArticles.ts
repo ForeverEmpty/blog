@@ -95,6 +95,54 @@ export const useAdminArticles = ({
   const draftLocked = ref(managedArticles.value[0]?.locked ?? false)
   const draftPinned = ref(managedArticles.value[0]?.pinned ?? false)
   const draftMarkdown = ref(managedArticles.value[0]?.markdown || '# 新的文章标题\n\n从这里开始写 Markdown。')
+  const generatedDescription = ref('')
+  const descriptionGenerating = ref(false)
+  const descriptionGenerationError = ref('')
+  let descriptionRequest: AbortController | undefined
+
+  const clearGeneratedDescription = () => {
+    descriptionRequest?.abort()
+    descriptionRequest = undefined
+    descriptionGenerating.value = false
+    descriptionGenerationError.value = ''
+    generatedDescription.value = ''
+  }
+
+  const generateDescription = async () => {
+    if (descriptionGenerating.value || !draftMarkdown.value.trim()) return
+
+    clearGeneratedDescription()
+    const request = new AbortController()
+    descriptionRequest = request
+    descriptionGenerating.value = true
+    try {
+      const result = await adminFetch<{ description: string }>('/api/admin/articles/description', {
+        method: 'POST',
+        body: { title: draftTitle.value, markdown: draftMarkdown.value },
+        signal: request.signal
+      })
+      if (!request.signal.aborted) generatedDescription.value = result.description
+    } catch (error) {
+      if (request.signal.aborted) return
+      const response = error as { data?: { data?: { message?: string } } }
+      descriptionGenerationError.value = response.data?.data?.message || '生成摘要失败，请稍后重试。'
+    } finally {
+      if (descriptionRequest === request) {
+        descriptionRequest = undefined
+        descriptionGenerating.value = false
+      }
+    }
+  }
+
+  const applyGeneratedDescription = () => {
+    if (!generatedDescription.value) return
+
+    draftDescription.value = generatedDescription.value
+    clearGeneratedDescription()
+  }
+
+  watch([selectedArticleId, draftSlug, draftTitle, draftMarkdown], clearGeneratedDescription, { flush: 'sync' })
+  onScopeDispose(clearGeneratedDescription)
 
   const articleSearchQuery = ref('')
   const articleCategoryFilter = ref('all')
@@ -429,13 +477,14 @@ export const useAdminArticles = ({
   }
 
   const refreshArticles = async () => {
+    const firstLoad = !articlesLoaded.value
     await refreshSourceArticles()
     const articles = sourceArticles.value || []
 
     managedArticles.value = articles
     articlesLoaded.value = true
 
-    if (!articles.some((article) => article.id === selectedArticleId.value)) {
+    if ((firstLoad || selectedArticleId.value !== 'new') && !articles.some((article) => article.id === selectedArticleId.value)) {
       if (articles[0]) {
         selectArticle(articles[0])
       } else {
@@ -454,7 +503,7 @@ export const useAdminArticles = ({
       articleVersions.value = sourceArticleVersions.value || []
       articleAutosaves.value = sourceArticleAutosaves.value || []
     } catch {
-      autosaveStatus.value = '可靠性记录读取失败，请检查 PostgreSQL'
+      autosaveStatus.value = '可靠性记录读取失败，请检查后台数据库'
     }
   }
 
@@ -736,7 +785,7 @@ export const useAdminArticles = ({
 
       autosaveStatus.value = `已自动保存 ${new Date(autosave.updatedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
     } catch {
-      autosaveStatus.value = '自动保存失败，请检查 PostgreSQL'
+      autosaveStatus.value = '自动保存失败，请检查后台数据库'
     }
   }
 
@@ -920,6 +969,12 @@ export const useAdminArticles = ({
     draftSlug,
     draftTitle,
     draftDescription,
+    generatedDescription,
+    descriptionGenerating,
+    descriptionGenerationError,
+    generateDescription,
+    applyGeneratedDescription,
+    clearGeneratedDescription,
     draftCategory,
     draftTags,
     draftDate,

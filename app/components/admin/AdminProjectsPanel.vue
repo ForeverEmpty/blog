@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ManagedProject } from '~/types/admin'
+import { toSelectOptions } from '~/utils/selectOptions'
 
 const props = defineProps<{
   projects: ManagedProject[]
@@ -51,6 +52,19 @@ const projectFeatured = defineModel<boolean>('projectFeatured', { required: true
 const projectHidden = defineModel<boolean>('projectHidden', { required: true })
 const projectOrder = defineModel<number>('projectOrder', { required: true })
 const projectCoverUrl = defineModel<string>('projectCoverUrl', { required: true })
+
+const statusOptions = computed(() => [{ value: 'all', label: '全部状态' }, ...toSelectOptions(props.projectStatuses)])
+const categoryOptions = computed(() => [{ value: 'all', label: '全部分类' }, ...toSelectOptions(props.projectCategories)])
+const visibilityOptions = [
+  { value: 'all', label: '全部' },
+  { value: 'visible', label: '公开' },
+  { value: 'hidden', label: '隐藏' }
+]
+const featuredOptions = [
+  { value: 'all', label: '全部' },
+  { value: 'featured', label: '精选' },
+  { value: 'normal', label: '普通' }
+]
 
 const parseProjectTags = (value: string) => (
   value
@@ -215,40 +229,10 @@ const formatTime = (value: string) => {
             placeholder="关键词 status= category= tag= featured=true published=false"
           >
         </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          状态
-          <select v-model="projectStatusFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="all">全部状态</option>
-            <option v-for="status in props.projectStatuses" :key="status" :value="status">
-              {{ status }}
-            </option>
-          </select>
-        </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          分类
-          <select v-model="projectCategoryFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="all">全部分类</option>
-            <option v-for="category in props.projectCategories" :key="category" :value="category">
-              {{ category }}
-            </option>
-          </select>
-        </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          可见性
-          <select v-model="projectVisibilityFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="all">全部</option>
-            <option value="visible">公开</option>
-            <option value="hidden">隐藏</option>
-          </select>
-        </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          精选
-          <select v-model="projectFeaturedFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="all">全部</option>
-            <option value="featured">精选</option>
-            <option value="normal">普通</option>
-          </select>
-        </label>
+        <AppSelect v-model="projectStatusFilter" :options="statusOptions" label="状态" searchable search-placeholder="搜索状态" />
+        <AppSelect v-model="projectCategoryFilter" :options="categoryOptions" label="分类" searchable search-placeholder="搜索分类" />
+        <AppSelect v-model="projectVisibilityFilter" :options="visibilityOptions" label="可见性" />
+        <AppSelect v-model="projectFeaturedFilter" :options="featuredOptions" label="精选" />
       </div>
     </div>
 

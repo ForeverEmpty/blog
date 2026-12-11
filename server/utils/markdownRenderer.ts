@@ -7,6 +7,30 @@ type MarkdownFileOptions = {
   body: string
 }
 
+type SourcePosition = { start: { line: number }, end: { line: number, column: number } }
+type PreviewTree = {
+  children: { type: string, position?: SourcePosition, properties?: Record<string, unknown> }[]
+}
+
+const markPreviewSourceLines = (markdown: string) => () => (tree: PreviewTree, file: { value: unknown }) => {
+  // MDC parses the suffix after removing frontmatter, so its line numbers start there.
+  const normalized = markdown.replace(/\r\n/g, '\n')
+  const body = String(file.value)
+  const prefix = normalized.endsWith(body) ? normalized.slice(0, normalized.length - body.length) : ''
+  const lineOffset = prefix.split('\n').length - 1
+
+  for (const node of tree.children) {
+    if (node.type !== 'element' || !node.position) continue
+
+    const { start, end } = node.position
+    node.properties = {
+      ...node.properties,
+      'data-source-start': start.line + lineOffset,
+      'data-source-end': Math.max(start.line, end.line - Number(end.column === 1)) + lineOffset
+    }
+  }
+}
+
 const highlightTheme = {
   default: 'github-light',
   dark: 'github-dark',
@@ -30,6 +54,7 @@ const highlightCode = async (
 export const parseMarkdownBody = async (
   markdown: string,
   fileOptions: MarkdownFileOptions,
+  trackSourceLines = false,
 ) => {
   const parsed = await parseMarkdown(
     markdown,
@@ -40,6 +65,7 @@ export const parseMarkdownBody = async (
       },
       rehype: {
         plugins: {
+          ...(trackSourceLines ? { previewSourceLines: { instance: markPreviewSourceLines(markdown) } } : {}),
           highlight: {
             instance: rehypeHighlight,
             options: {

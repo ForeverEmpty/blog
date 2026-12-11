@@ -1,0 +1,21 @@
+name: chanko-admin-db
+
+services:
+  admin-postgres:
+    image: postgres:16-alpine
+    container_name: chanko-admin-postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ADMIN_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - ./.data/admin-postgres:/var/lib/postgresql/data
+    environment:
+      TZ: Asia/Shanghai
+      POSTGRES_DB: ${ADMIN_POSTGRES_DB:-chankoblog_admin}
+      POSTGRES_USER: ${ADMIN_POSTGRES_USER:-chankoblog_admin}
+      POSTGRES_PASSWORD: ${ADMIN_POSTGRES_PASSWORD:-chanko-admin-local-password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

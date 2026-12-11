@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ManagedMediaAsset } from '~/types/admin'
+import type { SelectOption } from '~/utils/selectOptions'
 
 const props = defineProps<{
   mediaAssets: ManagedMediaAsset[]
@@ -33,6 +34,13 @@ const mediaTypeOptions: Array<{ value: 'all' | ManagedMediaAsset['type'], label:
   { value: 'audio', label: '音频', icon: 'lucide:audio-lines' },
   { value: 'file', label: '文件', icon: 'lucide:file' }
 ]
+const mediaSortOptions = [
+  { value: 'updatedDesc', label: '最近更新优先' },
+  { value: 'updatedAsc', label: '最早更新优先' },
+  { value: 'nameAsc', label: '文件名 A-Z' },
+  { value: 'sizeDesc', label: '体积从大到小' },
+  { value: 'sizeAsc', label: '体积从小到大' }
+] as const
 
 const typeCounts = computed(() => {
   const counts: Record<'all' | ManagedMediaAsset['type'], number> = {
@@ -53,6 +61,11 @@ const typeCounts = computed(() => {
 const totalSize = computed(() => props.mediaAssets.reduce((sum, asset) => sum + asset.size, 0))
 const usedAssetCount = computed(() => props.mediaAssets.filter((asset) => asset.usageCount > 0).length)
 const unusedAssetCount = computed(() => Math.max(0, props.mediaAssets.length - usedAssetCount.value))
+const mediaUsageOptions = computed<SelectOption<typeof mediaUsageFilter.value>[]>(() => [
+  { value: 'all', label: '全部' },
+  { value: 'used', label: `已引用 ${usedAssetCount.value}` },
+  { value: 'unused', label: `未引用 ${unusedAssetCount.value}` }
+])
 
 const filteredAssets = computed(() => {
   const query = mediaSearchQuery.value.trim().toLowerCase()
@@ -376,32 +389,9 @@ watch(
             placeholder="文件名、MIME 或路径"
           >
         </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          类型
-          <select v-model="mediaTypeFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option v-for="option in mediaTypeOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          使用状态
-          <select v-model="mediaUsageFilter" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="all">全部</option>
-            <option value="used">已引用 {{ usedAssetCount }}</option>
-            <option value="unused">未引用 {{ unusedAssetCount }}</option>
-          </select>
-        </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          排序
-          <select v-model="mediaSortMode" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-            <option value="updatedDesc">最近更新优先</option>
-            <option value="updatedAsc">最早更新优先</option>
-            <option value="nameAsc">文件名 A-Z</option>
-            <option value="sizeDesc">体积从大到小</option>
-            <option value="sizeAsc">体积从小到大</option>
-          </select>
-        </label>
+        <AppSelect v-model="mediaTypeFilter" :options="mediaTypeOptions" label="类型" />
+        <AppSelect v-model="mediaUsageFilter" :options="mediaUsageOptions" label="使用状态" />
+        <AppSelect v-model="mediaSortMode" :options="mediaSortOptions" label="排序" />
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-(--space-2) border-y border-line px-(--space-2) py-(--space-1)">

@@ -1,4 +1,4 @@
-export type AdminPanel = 'overview' | 'articles' | 'media' | 'projects' | 'friends' | 'comments' | 'notifications' | 'about' | 'seo' | 'ai-summary' | 'backup' | 'logs'
+export type AdminPanel = 'overview' | 'articles' | 'media' | 'projects' | 'friends' | 'comments' | 'notifications' | 'about' | 'seo' | 'ai-summary' | 'database' | 'backup' | 'logs'
 
 export type AdminSessionStatus = {
   authenticated: boolean
@@ -339,11 +339,6 @@ export type AdminBackupRestorePreview = {
   }
   warnings: string[]
   errors: string[]
-}
-
-export type MarkdownPreviewBlock = {
-  startLine: number
-  endLine: number
 }
 
 export type AdminPanelItem = {

@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     id: 'admin-preview.md',
     path: '/admin/preview',
     body: markdown
-  })
+  }, true)
 
   return {
     id: 'admin-preview',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { parseMarkdownPreviewBlocks } from '~/utils/adminMarkdownPreview'
+import { useMarkdownScrollSync } from '~/composables/admin/useMarkdownScrollSync'
 
 const props = defineProps<{
   saving: boolean
@@ -64,7 +64,6 @@ const previewScroller = ref<HTMLElement | null>(null)
 const editorPreviewSplit = ref(58)
 const resizingEditorPreview = ref(false)
 const markdownEditHistory = ref<MarkdownEditHistoryEntry[]>([])
-const markdownPreviewBlocks = computed(() => parseMarkdownPreviewBlocks(aboutMarkdown.value))
 const editorPreviewGridStyle = computed(() => ({
   '--editor-preview-split': `${editorPreviewSplit.value}%`,
   '--editor-group-height': 'min(880px, calc(100vh - 128px))',
@@ -212,7 +211,6 @@ const updateMarkdownSelection = async (
 
   nextTextarea.focus()
   nextTextarea.setSelectionRange(selectionStart, selectionEnd)
-  await syncPreviewAfterCursorMove()
 }
 
 const undoMarkdownProgrammaticEdit = async (event: KeyboardEvent) => {
@@ -485,118 +483,7 @@ const insertMarkdownTemplate = async (template: MarkdownTemplate) => {
   )
 }
 
-const getMarkdownLineAtCursor = (textarea: HTMLTextAreaElement) => {
-  const cursorIndex = textarea.selectionStart ?? 0
-
-  return textarea.value.slice(0, cursorIndex).split('\n').length
-}
-
-const getMarkdownLineAtEditorScroll = (textarea: HTMLTextAreaElement) => {
-  const lineHeight = Number.parseFloat(window.getComputedStyle(textarea).lineHeight) || 26
-
-  return Math.max(1, Math.floor(textarea.scrollTop / lineHeight) + 1)
-}
-
-const getMarkdownBlockIndexAtLine = (line: number) => {
-  const blocks = markdownPreviewBlocks.value
-  const exactIndex = blocks.findIndex((block) => line >= block.startLine && line <= block.endLine)
-
-  if (exactIndex >= 0) {
-    return exactIndex
-  }
-
-  for (let index = blocks.length - 1; index >= 0; index -= 1) {
-    const block = blocks[index]
-
-    if (block && block.startLine < line) {
-      return index
-    }
-  }
-
-  return blocks.length > 0 ? 0 : -1
-}
-
-const getPreviewBlockElements = (preview: HTMLElement) => {
-  const contentRoot = preview.querySelector<HTMLElement>('[data-content-id], [data-content-body]')
-
-  if (!contentRoot) {
-    return []
-  }
-
-  return Array.from(contentRoot.children).filter((element): element is HTMLElement => (
-    element instanceof HTMLElement &&
-    element.offsetHeight > 0 &&
-    element.tagName.toLowerCase() !== 'script' &&
-    element.tagName.toLowerCase() !== 'style'
-  ))
-}
-
-const syncPreviewToMarkdownLine = (line: number) => {
-  if (!import.meta.client) {
-    return
-  }
-
-  const preview = previewScroller.value
-
-  if (!preview) {
-    return
-  }
-
-  const markdownBlockIndex = getMarkdownBlockIndexAtLine(line)
-  const previewBlocks = getPreviewBlockElements(preview)
-
-  if (markdownBlockIndex < 0 || previewBlocks.length === 0) {
-    preview.scrollTop = 0
-    return
-  }
-
-  const targetIndex = Math.min(markdownBlockIndex, previewBlocks.length - 1)
-  const target = previewBlocks[targetIndex]
-
-  if (!target) {
-    return
-  }
-
-  const previewRect = preview.getBoundingClientRect()
-  const targetRect = target.getBoundingClientRect()
-  const maxPreviewScroll = Math.max(0, preview.scrollHeight - preview.clientHeight)
-  const targetScrollTop = preview.scrollTop + targetRect.top - previewRect.top - 16
-
-  preview.scrollTop = Math.min(maxPreviewScroll, Math.max(0, targetScrollTop))
-}
-
-const syncPreviewToMarkdownCursor = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  const textarea = markdownTextarea.value
-
-  if (!textarea) {
-    return
-  }
-
-  syncPreviewToMarkdownLine(getMarkdownLineAtCursor(textarea))
-}
-
-const syncPreviewAfterCursorMove = async () => {
-  await nextTick()
-  syncPreviewToMarkdownCursor()
-}
-
-const syncPreviewAfterEditorScroll = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  const textarea = markdownTextarea.value
-
-  if (!textarea) {
-    return
-  }
-
-  syncPreviewToMarkdownLine(getMarkdownLineAtEditorScroll(textarea))
-}
+useMarkdownScrollSync(markdownTextarea, previewScroller, () => props.previewValue)
 
 const scrollEditorIntoView = () => {
   if (!import.meta.client) {
@@ -604,8 +491,8 @@ const scrollEditorIntoView = () => {
   }
 
   editorPreviewGrid.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'center',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    block: 'nearest',
     inline: 'nearest'
   })
 }
@@ -651,14 +538,6 @@ onMounted(() => {
 
   customMarkdownTemplatesSource.value = localStorage.getItem(customMarkdownTemplatesStorageKey) || ''
 })
-
-watch(
-  () => props.previewValue,
-  async () => {
-    await nextTick()
-    syncPreviewToMarkdownCursor()
-  }
-)
 
 onBeforeUnmount(() => {
   stopEditorPreviewResize()
@@ -813,16 +692,12 @@ onBeforeUnmount(() => {
         </div>
         <textarea
           ref="markdownTextarea"
+          aria-label="关于页 Markdown 正文"
           v-model="aboutMarkdown"
           class="h-full min-h-0 resize-none overflow-auto overscroll-contain border-0 bg-code-surface p-(--space-3) font-mono text-[15px] leading-[1.75] text-code-text outline-none"
           spellcheck="false"
-          @click="scrollEditorIntoView(); syncPreviewAfterCursorMove()"
           @focus="scrollEditorIntoView"
           @keydown="undoMarkdownProgrammaticEdit"
-          @keyup="syncPreviewAfterCursorMove"
-          @input="syncPreviewAfterCursorMove"
-          @select="syncPreviewAfterCursorMove"
-          @scroll="syncPreviewAfterEditorScroll"
         />
       </section>
 
@@ -844,7 +719,7 @@ onBeforeUnmount(() => {
             {{ props.previewPending ? 'MDC 渲染中' : '关于页预览' }}
           </span>
         </div>
-        <div ref="previewScroller" class="h-full min-h-0 overflow-auto overscroll-contain px-(--space-3) py-(--space-4) max-[760px]:px-(--space-2)">
+        <div ref="previewScroller" tabindex="0" aria-label="关于页预览滚动区" class="h-full min-h-0 overflow-auto overscroll-contain [overflow-anchor:none] px-(--space-3) py-(--space-4) max-[760px]:px-(--space-2)">
           <header class="grid gap-(--space-2)">
             <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
               About

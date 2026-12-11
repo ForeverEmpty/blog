@@ -412,14 +412,7 @@ const patchEventSetting = (
               日期
               <input v-model="selectedDate" type="date" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
             </label>
-            <label class="grid gap-2 text-sm font-bold text-muted">
-              级别
-              <select v-model="selectedLevel" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
-                <option v-for="level in notificationLevels" :key="level.value" :value="level.value">
-                  {{ level.label }}
-                </option>
-              </select>
-            </label>
+            <AppSelect v-model="selectedLevel" :options="notificationLevels" label="级别" />
           </div>
 
           <label class="grid gap-2 text-sm font-bold text-muted">

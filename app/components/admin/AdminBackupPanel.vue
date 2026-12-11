@@ -178,7 +178,7 @@ const restoreSelectedBackup = () => {
       </div>
 
       <p class="m-0 max-w-210 text-base leading-[1.7] text-muted">
-        备份包含文章 Markdown、关于页、项目、友链、访问量、媒体文件，以及可用时的 PostgreSQL 评论、后台日志、文章版本和自动保存。恢复时只覆盖备份内列出的文件，并按主键合并数据库记录。
+        备份包含文章 Markdown、关于页、项目、友链、访问量、媒体文件，以及可用时的 Waline 评论、后台日志、文章版本和自动保存。恢复时只覆盖备份内列出的文件，并按主键合并数据库记录。
       </p>
 
       <p v-if="props.error || restoreError" class="m-0 border border-line bg-code-surface p-(--space-2) text-sm font-bold text-muted">

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
-import pg from 'pg'
-
+import { inAdminDatabaseTransaction } from './adminDatabaseConnection'
+import { withAdminDatabase } from './adminDatabaseRouter'
 import { resolveArticleWorkflowStatus } from './adminStorage'
 import type { AdminArticle } from './adminStorage'
 
@@ -36,9 +36,9 @@ type VersionRow = {
   author_url: string | null
   category: string
   workflow_status: string | null
-  published: boolean
-  locked: boolean
-  pinned: boolean
+  published: boolean | number
+  locked: boolean | number
+  pinned: boolean | number
   views: number
   tags: string[] | string
   markdown: string
@@ -60,105 +60,6 @@ type LogRow = {
   created_at: Date | string
 }
 
-const { Client } = pg
-
-const getAdminPostgresConfig = () => ({
-  host: process.env.ADMIN_POSTGRES_HOST || process.env.WALINE_POSTGRES_HOST || process.env.PG_HOST || '127.0.0.1',
-  port: Number(process.env.ADMIN_POSTGRES_PORT || process.env.WALINE_POSTGRES_PORT || process.env.PG_PORT || 5432),
-  database: process.env.ADMIN_POSTGRES_DB || process.env.WALINE_POSTGRES_DB || process.env.PG_DB || 'waline',
-  user: process.env.ADMIN_POSTGRES_USER || process.env.WALINE_POSTGRES_USER || process.env.PG_USER || 'waline',
-  password: process.env.ADMIN_POSTGRES_PASSWORD || process.env.WALINE_POSTGRES_PASSWORD || process.env.PG_PASSWORD || 'waline-local-password'
-})
-
-let schemaReady: Promise<void> | undefined
-
-const withAdminClient = async <T>(handler: (client: pg.Client) => Promise<T>) => {
-  const client = new Client(getAdminPostgresConfig())
-
-  try {
-    await client.connect()
-    return await handler(client)
-  } finally {
-    await client.end().catch(() => {})
-  }
-}
-
-export const ensureAdminDatabase = async () => {
-  schemaReady ||= withAdminClient(async (client) => {
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS admin_logs (
-        id TEXT PRIMARY KEY,
-        action TEXT NOT NULL,
-        target_type TEXT NOT NULL,
-        target_id TEXT NOT NULL,
-        message TEXT NOT NULL,
-        payload JSONB,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS article_versions (
-        id TEXT PRIMARY KEY,
-        slug TEXT NOT NULL,
-        title TEXT NOT NULL,
-        description TEXT NOT NULL,
-        date TEXT NOT NULL,
-        scheduled_at TEXT,
-        author TEXT NOT NULL,
-        author_url TEXT,
-        category TEXT NOT NULL,
-        workflow_status TEXT NOT NULL DEFAULT 'draft',
-        published BOOLEAN NOT NULL,
-        locked BOOLEAN NOT NULL,
-        pinned BOOLEAN NOT NULL,
-        views INTEGER NOT NULL DEFAULT 0,
-        tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-        markdown TEXT NOT NULL,
-        action TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-
-      CREATE INDEX IF NOT EXISTS article_versions_slug_created_at
-        ON article_versions (slug, created_at DESC);
-
-      CREATE TABLE IF NOT EXISTS article_autosaves (
-        slug TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        description TEXT NOT NULL,
-        date TEXT NOT NULL,
-        scheduled_at TEXT,
-        author TEXT NOT NULL,
-        author_url TEXT,
-        category TEXT NOT NULL,
-        workflow_status TEXT NOT NULL DEFAULT 'draft',
-        published BOOLEAN NOT NULL,
-        locked BOOLEAN NOT NULL,
-        pinned BOOLEAN NOT NULL,
-        views INTEGER NOT NULL DEFAULT 0,
-        tags JSONB NOT NULL DEFAULT '[]'::jsonb,
-        markdown TEXT NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-
-      CREATE INDEX IF NOT EXISTS admin_logs_created_at
-        ON admin_logs (created_at DESC);
-
-      ALTER TABLE article_versions
-        ADD COLUMN IF NOT EXISTS workflow_status TEXT NOT NULL DEFAULT 'draft';
-
-      ALTER TABLE article_autosaves
-        ADD COLUMN IF NOT EXISTS workflow_status TEXT NOT NULL DEFAULT 'draft';
-
-      ALTER TABLE article_versions
-        ADD COLUMN IF NOT EXISTS scheduled_at TEXT;
-
-      ALTER TABLE article_autosaves
-        ADD COLUMN IF NOT EXISTS scheduled_at TEXT;
-    `)
-  })
-
-  return schemaReady
-}
-
 const toIso = (value: Date | string) => (
   value instanceof Date ? value.toISOString() : new Date(value).toISOString()
 )
@@ -177,7 +78,7 @@ const parseTags = (value: string[] | string) => {
 }
 
 const toArticleBase = (row: VersionRow | AutosaveRow): AdminArticle => {
-  const workflowStatus = resolveArticleWorkflowStatus(row.workflow_status, row.published, row.scheduled_at)
+  const workflowStatus = resolveArticleWorkflowStatus(row.workflow_status, Boolean(row.published), row.scheduled_at)
 
   return {
     id: row.slug,
@@ -192,8 +93,8 @@ const toArticleBase = (row: VersionRow | AutosaveRow): AdminArticle => {
     category: row.category,
     workflowStatus,
     published: workflowStatus === 'published',
-    locked: row.locked === true,
-    pinned: row.pinned === true,
+    locked: Boolean(row.locked),
+    pinned: Boolean(row.pinned),
     views: Math.max(0, Number(row.views) || 0),
     tags: parseTags(row.tags),
     markdown: row.markdown
@@ -208,7 +109,7 @@ const toVersion = (row: VersionRow): AdminArticleVersion => ({
 })
 
 const toAutosave = (row: AutosaveRow): AdminArticleAutosave => {
-  const workflowStatus = resolveArticleWorkflowStatus(row.workflow_status, row.published, row.scheduled_at)
+  const workflowStatus = resolveArticleWorkflowStatus(row.workflow_status, Boolean(row.published), row.scheduled_at)
 
   return {
     slug: row.slug,
@@ -221,8 +122,8 @@ const toAutosave = (row: AutosaveRow): AdminArticleAutosave => {
     category: row.category,
     workflowStatus,
     published: workflowStatus === 'published',
-    locked: row.locked === true,
-    pinned: row.pinned === true,
+    locked: Boolean(row.locked),
+    pinned: Boolean(row.pinned),
     views: Math.max(0, Number(row.views) || 0),
     tags: parseTags(row.tags),
     markdown: row.markdown,
@@ -262,12 +163,11 @@ export const writeAdminLog = async (input: {
   message: string
   payload?: Record<string, unknown>
 }) => {
-  await ensureAdminDatabase()
 
   const id = randomUUID()
-  const result = await withAdminClient((client) => client.query<LogRow>(
+  const result = await withAdminDatabase((client) => client.query<LogRow>(
     `INSERT INTO admin_logs (id, action, target_type, target_id, message, payload)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING *`,
     [
       id,
@@ -289,9 +189,7 @@ export const writeAdminLog = async (input: {
 }
 
 export const readAdminLogs = async (limit = 120) => {
-  await ensureAdminDatabase()
-
-  const result = await withAdminClient((client) => client.query<LogRow>(
+  const result = await withAdminDatabase((client) => client.query<LogRow>(
     'SELECT * FROM admin_logs ORDER BY created_at DESC LIMIT $1',
     [Math.max(1, Math.min(500, limit))]
   ))
@@ -300,15 +198,14 @@ export const readAdminLogs = async (limit = 120) => {
 }
 
 export const createArticleVersion = async (article: AdminArticle, action: string) => {
-  await ensureAdminDatabase()
 
   const id = randomUUID()
-  const result = await withAdminClient((client) => client.query<VersionRow>(
+  const result = await withAdminDatabase((client) => client.query<VersionRow>(
     `INSERT INTO article_versions (
        id, slug, title, description, date, scheduled_at, author, author_url, category,
        workflow_status, published, locked, pinned, views, tags, markdown, action
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, $16, $17)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING *`,
     [
       id,
@@ -341,10 +238,8 @@ export const createArticleVersion = async (article: AdminArticle, action: string
 }
 
 export const readArticleVersions = async (slug?: string, limit = 80) => {
-  await ensureAdminDatabase()
-
   const safeLimit = Math.max(1, Math.min(300, limit))
-  const result = await withAdminClient((client) => (
+  const result = await withAdminDatabase((client) => (
     slug
       ? client.query<VersionRow>(
         'SELECT * FROM article_versions WHERE slug = $1 ORDER BY created_at DESC LIMIT $2',
@@ -360,9 +255,7 @@ export const readArticleVersions = async (slug?: string, limit = 80) => {
 }
 
 export const readArticleVersion = async (id: string) => {
-  await ensureAdminDatabase()
-
-  const result = await withAdminClient((client) => client.query<VersionRow>(
+  const result = await withAdminDatabase((client) => client.query<VersionRow>(
     'SELECT * FROM article_versions WHERE id = $1',
     [id]
   ))
@@ -371,14 +264,12 @@ export const readArticleVersion = async (id: string) => {
 }
 
 export const saveArticleAutosave = async (article: AdminArticle) => {
-  await ensureAdminDatabase()
-
-  const result = await withAdminClient((client) => client.query<AutosaveRow>(
+  const result = await withAdminDatabase((client) => client.query<AutosaveRow>(
     `INSERT INTO article_autosaves (
        slug, title, description, date, scheduled_at, author, author_url, category,
        workflow_status, published, locked, pinned, views, tags, markdown
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      ON CONFLICT (slug) DO UPDATE SET
        title = EXCLUDED.title,
        description = EXCLUDED.description,
@@ -394,7 +285,7 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
        views = EXCLUDED.views,
        tags = EXCLUDED.tags,
        markdown = EXCLUDED.markdown,
-       updated_at = NOW()
+       updated_at = EXCLUDED.updated_at
      RETURNING *`,
     [
       article.slug,
@@ -425,20 +316,18 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
 }
 
 export const readArticleAutosaves = async () => {
-  await ensureAdminDatabase()
-
-  const result = await withAdminClient((client) => client.query<AutosaveRow>(
+  const result = await withAdminDatabase((client) => client.query<AutosaveRow>(
     'SELECT * FROM article_autosaves ORDER BY updated_at DESC'
   ))
 
   return result.rows.map(toAutosave)
 }
 
-export const deleteArticleAutosave = async (slug: string) => {
-  await ensureAdminDatabase()
-
-  await withAdminClient((client) => client.query(
-    'DELETE FROM article_autosaves WHERE slug = $1',
-    [slug]
-  ))
-}
+export const deleteArticleAutosave = (slug: string) => withAdminDatabase(client => inAdminDatabaseTransaction(client, async () => {
+  await client.query('DELETE FROM article_autosaves WHERE slug = $1', [slug])
+  await client.query(
+    `INSERT INTO admin_autosave_deletions (slug, deleted_at) VALUES ($1, $2)
+     ON CONFLICT (slug) DO UPDATE SET deleted_at = EXCLUDED.deleted_at`,
+    [slug, new Date().toISOString()]
+  )
+}))

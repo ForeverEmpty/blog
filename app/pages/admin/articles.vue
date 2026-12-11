@@ -27,6 +27,12 @@ const {
   draftSlug,
   draftTitle,
   draftDescription,
+  generatedDescription,
+  descriptionGenerating,
+  descriptionGenerationError,
+  generateDescription,
+  applyGeneratedDescription,
+  clearGeneratedDescription,
   draftCategory,
   draftTags,
   draftDate,
@@ -101,6 +107,9 @@ watch([isActive, newArticleRequested, articlesLoaded], ([active, requested, load
     :article-versions="articleVersions"
     :article-autosaves="articleAutosaves"
     :autosave-status="autosaveStatus"
+    :generated-description="generatedDescription"
+    :description-generating="descriptionGenerating"
+    :description-generation-error="descriptionGenerationError"
     @create-article="createArticle"
     @select-article="selectArticle"
     @toggle-article-lock="toggleArticleLock"
@@ -111,6 +120,9 @@ watch([isActive, newArticleRequested, articlesLoaded], ([active, requested, load
     @select-article-autosave="selectArticleAutosave"
     @delete-article-autosave="deleteArticleAutosaveEntry"
     @save-draft="saveDraft"
+    @generate-description="generateDescription"
+    @apply-generated-description="applyGeneratedDescription"
+    @discard-generated-description="clearGeneratedDescription"
     @export-backup="exportBackup('articles')"
   />
 </template>

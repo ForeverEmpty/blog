@@ -37,6 +37,13 @@ const commentStatusFilter = defineModel<string>('commentStatusFilter', { require
 const selectedCommentIds = defineModel<string[]>('selectedCommentIds', { required: true })
 const moderationRules = defineModel<ManagedCommentModerationRules>('moderationRules', { required: true })
 
+const statusOptions = [
+  { value: 'all', label: '全部' },
+  { value: 'waiting', label: '待审核' },
+  { value: 'approved', label: '已通过' },
+  { value: 'spam', label: '垃圾' }
+]
+
 type RuleListKey = keyof Pick<
   ManagedCommentModerationRules,
   'blockedKeywords' | 'reviewKeywords' | 'blockedAuthors' | 'blockedEmailDomains' | 'blockedIps'
@@ -251,18 +258,7 @@ const formatTime = (value: string) => {
             placeholder="内容、作者、邮箱或文章路径"
           >
         </label>
-        <label class="grid gap-2 text-sm font-bold text-muted">
-          状态
-          <select
-            v-model="commentStatusFilter"
-            class="min-h-12 border border-line bg-paper px-(--space-2) text-base font-bold text-ink outline-none focus:border-ink"
-          >
-            <option value="all">全部</option>
-            <option value="waiting">待审核</option>
-            <option value="approved">已通过</option>
-            <option value="spam">垃圾</option>
-          </select>
-        </label>
+        <AppSelect v-model="commentStatusFilter" :options="statusOptions" label="状态" class="font-bold" />
       </div>
       <div class="flex flex-wrap gap-(--space-1)">
         <AppButton variant="outline" :disabled="props.loading || props.saving || props.rulesSaving" @click="emit('exportBackup')">
