@@ -1,5 +1,6 @@
+import { maxCommentLength } from '~~/shared/utils/commentLimits'
+
 const maxAuthorLength = 40
-const maxContentLength = 1600
 
 const normalizeText = (value: unknown) => (
   typeof value === 'string' ? value.trim() : ''
@@ -50,7 +51,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (!content || content.length > maxContentLength) {
+  if (!content || content.length > maxCommentLength) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Comment content is invalid'

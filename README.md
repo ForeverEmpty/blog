@@ -173,6 +173,8 @@ http://localhost:8360/ui/register
 
 注册第一个管理员账号。
 
+评论图片由博客服务压缩为 WebP，保存至 `.data/comment-images`。完整备份和评论备份都会包含图片。若使用反向代理，为 `/api/blog/<slug>/comment-images` 上传请求保留至少 8 MB 的请求体上限。
+
 停止评论服务：
 
 ```bash

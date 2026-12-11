@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { WalineInitOptions, WalineInstance } from "@waline/client";
+import { enhanceWalineEditors } from "~/utils/walineEditors";
+import { commentImageFormats, commentImageTypes, maxCommentImageBytes, maxCommentImageMiB, maxCommentLength } from "~~/shared/utils/commentLimits";
 
 const props = defineProps<{
   slug: string;
@@ -28,11 +30,11 @@ const runtimeConfig = useRuntimeConfig();
 const walineRoot = ref<HTMLElement | null>(null);
 const isLoading = ref(false);
 const loadError = ref("");
-let waline: WalineInstance | null = null;
+const uploadingImages = ref(0);
+const editorId = useId();
 
 const commentsConfig = computed(() => appConfig.comments || {});
 const walineConfig = computed(() => commentsConfig.value.waline || {});
-const walinePath = computed(() => `/blog/${props.slug}`);
 const serverURL = computed(() => (
   String(runtimeConfig.public.walineServerURL || walineConfig.value.serverURL || "").trim()
 ));
@@ -42,29 +44,62 @@ const isWalineEnabled = computed(() => (
   serverURL.value.length > 0
 ));
 
-const destroyWaline = () => {
-  waline?.destroy();
-  waline = null;
+const uploadImage = async (file: File, slug: string, signal: AbortSignal) => {
+  if (!file.size) throw new Error("图片文件为空。");
+  if (file.size > maxCommentImageBytes) throw new Error(`单张图片不能超过 ${maxCommentImageMiB} MB。`);
+  if (file.type && !commentImageTypes.some(type => type === file.type)) {
+    throw new Error(`请选择 ${commentImageFormats} 图片。`);
+  }
+
+  uploadingImages.value += 1;
+  try {
+    const { url } = await $fetch<{ url: string }>(`/api/blog/${encodeURIComponent(slug)}/comment-images`, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: file,
+      signal,
+      timeout: 30_000,
+      retry: 0,
+    });
+    return new URL(url, window.location.origin).href;
+  } catch (error) {
+    // The old Waline editor is being removed during navigation.
+    if (signal.aborted) return "";
+    const response = error as { statusCode?: number; data?: { data?: { message?: string } } };
+    throw new Error(response.data?.data?.message || (response.statusCode === 413
+      ? "图片超过服务器允许的上传大小。"
+      : "图片上传失败，请稍后重试。"));
+  } finally {
+    if (!signal.aborted) uploadingImages.value -= 1;
+  }
 };
 
-const mountWaline = async () => {
-  if (!import.meta.client || !walineRoot.value || !isWalineEnabled.value) {
-    return;
-  }
+watch([walineRoot, serverURL, () => props.slug, isWalineEnabled], async ([root, url, slug, enabled], _, onCleanup) => {
+  if (!import.meta.client || !root || !enabled) return;
+
+  const uploads = new AbortController();
+  let widget: WalineInstance | null = null;
+  let cleanupEditors: (() => void) | undefined;
+  onCleanup(() => {
+    uploads.abort();
+    cleanupEditors?.();
+    widget?.destroy();
+  });
 
   isLoading.value = true;
   loadError.value = "";
+  uploadingImages.value = 0;
 
   try {
     const { init } = await import("@waline/client");
-    destroyWaline();
-    waline = init({
-      el: walineRoot.value,
-      serverURL: serverURL.value,
-      path: walinePath.value,
+    if (uploads.signal.aborted) return;
+    widget = init({
+      el: root,
+      serverURL: url,
+      path: `/blog/${slug}`,
       lang: walineConfig.value.lang || "zh-CN",
       pageSize: walineConfig.value.pageSize || 10,
-      wordLimit: walineConfig.value.wordLimit || 1600,
+      wordLimit: walineConfig.value.wordLimit ?? maxCommentLength,
       login: walineConfig.value.login || "enable",
       commentSorting: walineConfig.value.commentSorting || "latest",
       meta: walineConfig.value.meta || ["nick", "mail", "link"],
@@ -73,33 +108,27 @@ const mountWaline = async () => {
       comment: true,
       pageview: false,
       search: false,
+      imageUploader: (file) => uploadImage(file, slug, uploads.signal),
       locale: {
         placeholder: "写下你的想法",
         sofa: "还没有评论。",
         submit: "发布评论",
+        uploadImage: "上传图片",
       },
     });
+    if (!widget) throw new Error("Waline did not mount");
+    cleanupEditors = enhanceWalineEditors(root, editorId);
   } catch {
-    loadError.value = "Waline 评论加载失败，请确认本地评论服务已经启动。";
+    if (!uploads.signal.aborted) loadError.value = "Waline 评论加载失败，请确认本地评论服务已经启动。";
   } finally {
-    isLoading.value = false;
+    if (!uploads.signal.aborted) isLoading.value = false;
   }
-};
-
-onMounted(() => {
-  void mountWaline();
-});
-
-watch([walineRoot, serverURL, walinePath, isWalineEnabled], () => {
-  void nextTick(mountWaline);
-});
-
-onBeforeUnmount(destroyWaline);
+}, { flush: "post" });
 </script>
 
 <template>
   <section
-    class="article-comments grid max-w-190 gap-(--space-4) border-y border-line py-(--space-4)"
+    class="article-comments grid min-w-0 max-w-190 gap-(--space-4) border-y border-line py-(--space-4)"
     aria-labelledby="article-comments-title"
   >
     <header class="grid gap-(--space-1)">
@@ -125,8 +154,12 @@ onBeforeUnmount(destroyWaline);
 
     <div
       v-else
-      class="grid gap-(--space-2)"
+      class="grid min-w-0 gap-(--space-2)"
     >
+      <p v-if="!isLoading && !loadError" class="m-0 text-sm leading-relaxed text-muted">
+        可选取、粘贴或拖入图片，单张最多 {{ maxCommentImageMiB }} MB。
+      </p>
+      <p v-if="uploadingImages > 0" class="m-0 text-sm text-muted" role="status">正在上传图片…</p>
       <div
         ref="walineRoot"
         class="article-comments__waline"
@@ -178,18 +211,21 @@ onBeforeUnmount(destroyWaline);
 }
 
 .article-comments__waline {
+  min-width: 0;
   font-family: inherit;
   color: var(--ink);
 }
 
 .article-comments__waline [data-waline] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
 .article-comments__waline .wl-panel {
   position: relative;
   z-index: 2;
+  min-inline-size: 0;
   margin: 0;
   overflow: visible;
   border: 1px solid var(--line);
@@ -206,6 +242,7 @@ onBeforeUnmount(destroyWaline);
 }
 
 .article-comments__waline .wl-header-item {
+  inline-size: auto;
   min-width: 0;
 }
 
@@ -214,6 +251,7 @@ onBeforeUnmount(destroyWaline);
 }
 
 .article-comments__waline .wl-input {
+  min-inline-size: 0;
   height: 44px;
   padding: 0 14px;
   border: 0;
@@ -230,7 +268,22 @@ onBeforeUnmount(destroyWaline);
 }
 
 .article-comments__waline .wl-editor {
+  display: block;
+  inline-size: calc(100% - 1rem);
+  min-inline-size: 0;
   min-height: 150px;
+  max-height: clamp(180px, 42dvh, 340px);
+  field-sizing: content;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  resize: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) var(--paper);
+  scrollbar-gutter: stable;
+  margin-inline: .5rem;
   padding: 16px;
   border: 0;
   background: var(--paper);
@@ -238,10 +291,16 @@ onBeforeUnmount(destroyWaline);
   font-family: inherit;
   font-size: 16px;
   line-height: 1.75;
+  transition-property: background-color, box-shadow;
 }
 
 .article-comments__waline .wl-editor:focus {
   box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.article-comments__waline [data-comment-upload]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
 }
 
 .article-comments__waline .wl-editor::placeholder,
@@ -368,6 +427,7 @@ onBeforeUnmount(destroyWaline);
 }
 
 .article-comments__waline .wl-card {
+  min-width: 0;
   margin: 0;
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
@@ -393,6 +453,7 @@ onBeforeUnmount(destroyWaline);
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  overflow-wrap: anywhere;
 }
 
 .article-comments__waline .wl-nick {
@@ -435,9 +496,11 @@ onBeforeUnmount(destroyWaline);
 }
 
 .article-comments__waline .wl-content {
+  min-width: 0;
   color: var(--ink);
   font-size: 16px;
   line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 .article-comments__waline .wl-content p {
@@ -465,6 +528,12 @@ onBeforeUnmount(destroyWaline);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--code-surface);
+}
+
+.article-comments__waline .wl-content img:not(.wl-emoji) {
+  max-inline-size: 100%;
+  max-block-size: min(68vh, 540px);
+  object-fit: contain;
 }
 
 .article-comments__waline .wl-empty,

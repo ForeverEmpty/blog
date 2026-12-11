@@ -9,6 +9,7 @@ import type { AdminDatabaseClient } from './adminDatabaseConnection'
 import { withAdminDatabase } from './adminDatabaseRouter'
 import { adminLogColumns, articleAutosaveColumns, articleVersionColumns, upsertDatabaseRows } from './adminDatabaseRows'
 import { writeAtomicFile } from './atomicFile'
+import { commentImageDirectory, commentImagePath, commentImageRoot, isCommentImageName } from './commentImages'
 
 export type AdminBackupFile = {
   path: string
@@ -241,6 +242,12 @@ const getBackupRoots = (scope: AdminBackupScope = 'full'): BackupRoot[] => [
       allowedMediaExtensions.has(extname(absolutePath).toLowerCase())
     ),
     encoding: 'base64'
+  },
+  {
+    base: commentImageRoot(),
+    relativeBase: commentImageDirectory,
+    include: (absolutePath) => (scope === 'full' || scope === 'comments') && isCommentImageName(relative(commentImageRoot(), absolutePath)),
+    encoding: 'base64'
   }
 ]
 
@@ -401,6 +408,11 @@ const resolveRestorePath = (filePath: string) => {
     return resolve(process.cwd(), filePath)
   }
 
+  if (filePath.startsWith(`${commentImageDirectory}/`)) {
+    const name = filePath.slice(commentImageDirectory.length + 1)
+    if (isCommentImageName(name)) return commentImagePath(name)
+  }
+
   if (filePath.startsWith('public/media/') && allowedMediaExtensions.has(extname(filePath).toLowerCase())) {
     const target = resolve(process.cwd(), filePath)
 
@@ -450,7 +462,7 @@ const getBackupFileCategory = (filePath: string): AdminBackupScope => {
     return 'friends'
   }
 
-  if (filePath === 'data/comments.json') {
+  if (filePath === 'data/comments.json' || filePath.startsWith(`${commentImageDirectory}/`)) {
     return 'comments'
   }
 

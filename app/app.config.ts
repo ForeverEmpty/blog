@@ -1,5 +1,6 @@
 import { adminMarkdownTemplates } from './config/adminMarkdownTemplates'
 import { commentModerationRules } from './config/commentModerationRules'
+import { maxCommentLength } from '~~/shared/utils/commentLimits'
 
 export default defineAppConfig({
   site: {
@@ -102,7 +103,7 @@ export default defineAppConfig({
       serverURL: 'http://localhost:8360',
       lang: 'zh-CN',
       pageSize: 10,
-      wordLimit: 1600,
+      wordLimit: maxCommentLength,
       login: 'enable',
       commentSorting: 'latest',
       meta: ['nick', 'mail', 'link'],
