@@ -94,6 +94,12 @@ const quickTags = computed(() => (
   Array.from(new Set(searchItems.value.flatMap((item) => item.tags || []).filter(Boolean)))
     .slice(0, 8)
 ))
+const quickFilters = computed(() => [
+  { label: '文章', expression: 'type=article' },
+  { label: '项目', expression: 'type=project' },
+  ...quickCategories.value.map(category => ({ label: category, expression: searchFilterExpression('category', category) })),
+  ...quickTags.value.map(tag => ({ label: `#${tag}`, expression: searchFilterExpression('tag', tag) }))
+])
 const highlightTerms = computed(() => getSearchHighlightTerms(query.value))
 const resultTitle = (item: SiteSearchResult) => item.title || item.name || '未命名'
 const resultHref = (item: SiteSearchResult) => item.type === 'project'
@@ -224,38 +230,17 @@ watch(
             </label>
 
             <div class="flex flex-wrap gap-(--space-1)" aria-label="搜索快捷筛选">
-              <button
-                type="button"
-                class="inline-flex min-h-8 items-center gap-1 border border-line px-(--space-1) text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                @click="toggleFilterExpression('type=article')"
+              <AppButton
+                v-for="filter in quickFilters"
+                :key="filter.expression"
+                size="xs"
+                class="rounded-none uppercase"
+                :active="query.includes(filter.expression)"
+                :aria-pressed="query.includes(filter.expression)"
+                @click="toggleFilterExpression(filter.expression)"
               >
-                文章
-              </button>
-              <button
-                type="button"
-                class="inline-flex min-h-8 items-center gap-1 border border-line px-(--space-1) text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                @click="toggleFilterExpression('type=project')"
-              >
-                项目
-              </button>
-              <button
-                v-for="category in quickCategories"
-                :key="`category-${category}`"
-                type="button"
-                class="inline-flex min-h-8 items-center gap-1 border border-line px-(--space-1) text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                @click="toggleFilterExpression(searchFilterExpression('category', category))"
-              >
-                {{ category }}
-              </button>
-              <button
-                v-for="tag in quickTags"
-                :key="`tag-${tag}`"
-                type="button"
-                class="inline-flex min-h-8 items-center gap-1 border border-line px-(--space-1) text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                @click="toggleFilterExpression(searchFilterExpression('tag', tag))"
-              >
-                #{{ tag }}
-              </button>
+                {{ filter.label }}
+              </AppButton>
             </div>
           </header>
 
@@ -263,12 +248,15 @@ watch(
             <article
               v-for="(item, index) in visibleResults"
               :key="`${item.type}-${resultHref(item)}-${resultTitle(item)}`"
-              class="group grid cursor-pointer grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-(--space-3) border-b border-line py-(--space-3) text-ink transition-[background-color,color,padding] duration-200 hover:bg-ink hover:px-(--space-2) hover:text-paper max-[760px]:grid-cols-1"
-              :class="activeIndex === index ? 'bg-ink px-(--space-2) text-paper' : ''"
+              class="group grid cursor-pointer grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-(--space-3) border-b border-line py-(--space-3) transition-[padding] duration-200 motion-reduce:transition-none max-[760px]:grid-cols-1"
+              :class="activeIndex === index
+                ? 'bg-ink px-(--space-2) text-paper [--search-meta:var(--paper)] [--search-border:var(--paper)]'
+                : 'text-ink [--search-meta:var(--muted)] [--search-border:var(--line)]'"
               @mouseenter="activeIndex = index"
+              @focusin="activeIndex = index"
               @click="openResult(item)"
             >
-              <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 group-hover:text-paper" :class="activeIndex === index ? 'text-paper' : ''">
+              <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-(color:--search-meta)">
                 {{ item.type === 'project' ? '项目' : '文章' }}
               </p>
 
@@ -282,40 +270,36 @@ watch(
                 >
                   <AppSearchHighlight :text="resultTitle(item)" :terms="highlightTerms" />
                 </a>
-                <p class="m-0 line-clamp-2 text-base leading-[1.55] text-muted transition-colors duration-200 group-hover:text-paper" :class="activeIndex === index ? 'text-paper' : ''">
+                <p class="m-0 line-clamp-2 text-base leading-[1.55] text-(color:--search-meta)">
                   <AppSearchHighlight :text="item.description" :terms="highlightTerms" />
                 </p>
                 <p
                   v-if="resultSearchExcerpt(item)"
-                  class="m-0 line-clamp-2 border-l border-line pl-(--space-2) text-sm font-bold leading-[1.55] text-muted transition-colors duration-200 group-hover:border-paper group-hover:text-paper"
-                  :class="activeIndex === index ? 'border-paper text-paper' : ''"
+                  class="m-0 line-clamp-2 border-l border-(color:--search-border) pl-(--space-2) text-sm font-bold leading-[1.55] text-(color:--search-meta)"
                 >
                   正文匹配：
                   <AppSearchHighlight :text="resultSearchExcerpt(item)" :terms="highlightTerms" />
                 </p>
                 <div class="flex flex-wrap gap-(--space-1)">
-                  <span class="text-[12px] font-bold uppercase tracking-normal text-muted transition-colors duration-200 group-hover:text-paper" :class="activeIndex === index ? 'text-paper' : ''">
+                  <span class="text-[12px] font-bold uppercase tracking-normal text-(color:--search-meta)">
                     <AppSearchHighlight :text="item.status || item.date || item.category || 'Index'" :terms="highlightTerms" />
                   </span>
                   <span
                     v-if="item.category"
-                    class="border border-line px-1 text-[12px] font-bold text-muted transition-colors duration-200 group-hover:border-paper group-hover:text-paper"
-                    :class="activeIndex === index ? 'border-paper text-paper' : ''"
+                    class="border border-(color:--search-border) px-1 text-[12px] font-bold text-(color:--search-meta)"
                   >
                     <AppSearchHighlight :text="item.category" :terms="highlightTerms" />
                   </span>
                   <span
                     v-if="item.pinned"
-                    class="inline-flex items-center gap-1 border border-line px-1 text-[12px] font-bold text-muted transition-colors duration-200 group-hover:border-paper group-hover:text-paper"
-                    :class="activeIndex === index ? 'border-paper text-paper' : ''"
+                    class="inline-flex items-center gap-1 border border-(color:--search-border) px-1 text-[12px] font-bold text-(color:--search-meta)"
                   >
                     <Icon name="lucide:pin" mode="svg" class="h-3.5 w-3.5" aria-hidden="true" />
                     置顶
                   </span>
                   <span
                     v-if="item.locked"
-                    class="inline-flex items-center gap-1 border border-line px-1 text-[12px] font-bold text-muted transition-colors duration-200 group-hover:border-paper group-hover:text-paper"
-                    :class="activeIndex === index ? 'border-paper text-paper' : ''"
+                    class="inline-flex items-center gap-1 border border-(color:--search-border) px-1 text-[12px] font-bold text-(color:--search-meta)"
                   >
                     <Icon name="lucide:lock" mode="svg" class="h-3.5 w-3.5" aria-hidden="true" />
                     锁定
@@ -323,15 +307,14 @@ watch(
                   <span
                     v-for="tag in item.tags.slice(0, 4)"
                     :key="tag"
-                    class="border border-line px-1 text-[12px] font-bold text-muted transition-colors duration-200 group-hover:border-paper group-hover:text-paper"
-                    :class="activeIndex === index ? 'border-paper text-paper' : ''"
+                    class="border border-(color:--search-border) px-1 text-[12px] font-bold text-(color:--search-meta)"
                   >
                     <AppSearchHighlight :text="tag" :terms="highlightTerms" />
                   </span>
                 </div>
               </div>
 
-              <Icon name="lucide:arrow-up-right" mode="svg" class="h-5 w-5 text-muted transition-colors duration-200 group-hover:text-paper max-[760px]:hidden" :class="activeIndex === index ? 'text-paper' : ''" aria-hidden="true" />
+              <Icon name="lucide:arrow-up-right" mode="svg" class="h-5 w-5 text-(color:--search-meta) max-[760px]:hidden" aria-hidden="true" />
             </article>
 
             <p v-if="loading" class="m-0 p-(--space-2) text-sm text-muted" role="status">正在加载搜索数据…</p>

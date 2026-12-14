@@ -27,6 +27,7 @@ export type ManagedArticle = {
   workflowStatus: ArticleWorkflowStatus
   published: boolean
   locked: boolean
+  passwordId?: string
   pinned: boolean
   views: number
   tags: string[]

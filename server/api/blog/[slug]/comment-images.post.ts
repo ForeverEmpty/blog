@@ -5,6 +5,6 @@ export default defineEventHandler(async (event) => {
   setHeader(event, 'cache-control', 'no-store')
   if (!useAppConfig().comments?.enabled) throw createError({ statusCode: 404 })
 
-  await readReadableArticleSource(getRouterParam(event, 'slug') || '')
+  await readReadableArticleSource(event, getRouterParam(event, 'slug') || '')
   return saveCommentImage(await readCommentImageUpload(event))
 })

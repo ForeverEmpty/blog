@@ -1,17 +1,6 @@
-export type AdminMarkdownTemplate = {
-  label: string
-  icon?: string
-  content: string
-  placeholder?: string
-  block?: boolean
-}
+import type { MarkdownTemplateGroup } from '../types/adminMarkdown'
 
-export type AdminMarkdownTemplateGroup = {
-  group: string
-  templates: AdminMarkdownTemplate[]
-}
-
-export const adminMarkdownTemplates: AdminMarkdownTemplateGroup[] = [
+export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
   {
     group: '提示块',
     templates: [

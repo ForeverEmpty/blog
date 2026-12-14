@@ -94,15 +94,14 @@ useSiteSeo({
               <Icon name="lucide:copy" mode="svg" class="h-4 w-4" aria-hidden="true" />
               {{ copiedKey === primaryFeed.key ? appConfig.subscribe.copiedAction : appConfig.subscribe.copyAction }}
             </AppButton>
-            <a
-              class="inline-flex min-h-11 items-center justify-center gap-2 rounded-token border border-button-border bg-button-surface px-(--space-2) text-sm font-bold tracking-normal text-button-text! transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:border-button-hover hover:bg-button-hover hover:text-button-hover-text! focus-visible:border-button-hover focus-visible:bg-button-hover focus-visible:text-button-hover-text! focus-visible:shadow-[0_0_0_3px_var(--button-ring)] focus-visible:outline-none active:scale-[0.98]"
+            <AppLinkButton
               :href="primaryFeed.absoluteHref"
               target="_blank"
               rel="noreferrer"
             >
               <Icon name="lucide:rss" mode="svg" class="h-4 w-4" aria-hidden="true" />
               打开 RSS
-            </a>
+            </AppLinkButton>
           </div>
         </section>
 
@@ -136,15 +135,14 @@ useSiteSeo({
                 <Icon name="lucide:copy" mode="svg" class="h-4 w-4" aria-hidden="true" />
                 {{ copiedKey === feed.key ? appConfig.subscribe.copiedAction : appConfig.subscribe.copyAction }}
               </AppButton>
-              <a
-                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-token border border-line bg-paper px-(--space-2) text-sm font-bold tracking-normal text-ink! transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:border-paper hover:bg-paper hover:text-ink! focus-visible:border-paper focus-visible:bg-paper focus-visible:text-ink! focus-visible:outline-none active:scale-[0.98]"
+              <AppLinkButton
                 :href="feed.absoluteHref"
                 target="_blank"
                 rel="noreferrer"
               >
                 <Icon name="lucide:external-link" mode="svg" class="h-4 w-4" aria-hidden="true" />
                 打开
-              </a>
+              </AppLinkButton>
             </div>
           </article>
         </section>

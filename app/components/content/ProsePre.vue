@@ -125,10 +125,10 @@ const copyLabel = computed(() => ({ idle: '复制代码', copied: '代码已复�
         aria-hidden="true"
       />
     </div>
-    <button
+    <AppButton
       v-if="canFold"
-      type="button"
-      class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 border-t border-code-border bg-code-surface px-(--space-2) text-[13px] font-bold tracking-normal text-muted! transition-colors duration-200 hover:bg-ink hover:text-paper! focus-visible:bg-ink focus-visible:text-paper! focus-visible:outline-none"
+      block
+      class="rounded-none border-0 border-t border-code-border bg-code-surface text-[13px]"
       :aria-controls="codeBlockId"
       :aria-expanded="!isFolded"
       @click="toggleFold"
@@ -140,6 +140,6 @@ const copyLabel = computed(() => ({ idle: '复制代码', copied: '代码已复�
         aria-hidden="true"
       />
       {{ foldLabel }}
-    </button>
+    </AppButton>
   </component>
 </template>

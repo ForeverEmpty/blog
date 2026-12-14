@@ -2,11 +2,11 @@ import { isAiSummaryEnabled } from '../../../utils/aiSummarySettings'
 import type { PublicArticleDetail } from '../../../utils/publicArticles'
 
 export default defineEventHandler(async (event) => {
-  setHeader(event, 'cache-control', 'private, max-age=0, must-revalidate')
+  setHeader(event, 'cache-control', 'private, no-store')
 
   const slug = getRouterParam(event, 'slug') || ''
   const [article, aiSummaryEnabled] = await Promise.all([
-    readPublicArticle(slug),
+    readPublicArticle(event, slug),
     isAiSummaryEnabled().catch(() => false)
   ])
 
@@ -17,5 +17,5 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return { ...article, aiSummaryEnabled: aiSummaryEnabled && !article.locked } satisfies PublicArticleDetail
+  return { ...article, aiSummaryEnabled: aiSummaryEnabled && !article.passwordRequired } satisfies PublicArticleDetail
 })

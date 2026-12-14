@@ -160,22 +160,21 @@ onBeforeUnmount(() => {
           </h2>
         </div>
 
-        <button
-          type="button"
-          class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-token border border-line bg-paper px-(--space-2) text-[13px] font-bold tracking-normal text-muted! transition-[background-color,border-color,color,opacity] duration-200 hover:border-ink hover:bg-ink hover:text-paper! focus-visible:border-ink focus-visible:bg-ink focus-visible:text-paper! focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
-          :disabled="pending"
+        <AppButton
+          size="sm"
+          :loading="pending"
           :aria-label="pending ? '正在读取 AI 总结' : '刷新 AI 总结缓存'"
           @click="refresh()"
         >
           <Icon
-            :name="pending ? 'lucide:loader-circle' : 'lucide:refresh-cw'"
+            v-if="!pending"
+            name="lucide:refresh-cw"
             mode="svg"
             class="h-4 w-4"
-            :class="pending ? 'animate-spin' : ''"
             aria-hidden="true"
           />
           {{ pending ? '读取中' : '刷新' }}
-        </button>
+        </AppButton>
       </div>
 
       <div

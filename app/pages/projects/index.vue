@@ -162,13 +162,13 @@ useSiteSeo({
                   q={{ freeSearchQuery }}
                 </span>
               </div>
-              <button
-                type="button"
-                class="border border-line bg-paper px-(--space-2) py-(--space-1) text-sm font-bold uppercase tracking-normal text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+              <AppButton
+                size="sm"
+                class="rounded-none uppercase"
                 @click="clearFilters"
               >
                 清除筛选
-              </button>
+              </AppButton>
             </div>
           </div>
 

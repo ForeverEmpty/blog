@@ -20,6 +20,10 @@ const rangeStart = computed(() => (
   props.total === 0 ? 0 : (normalizedPage.value - 1) * props.pageSize + 1
 ))
 const rangeEnd = computed(() => Math.min(normalizedPage.value * props.pageSize, props.total))
+const paginationArrows = [
+  { label: '上一页', offset: -1, icon: 'lucide:arrow-left' },
+  { label: '下一页', offset: 1, icon: 'lucide:arrow-right' }
+] as const
 
 const goToPage = (page: number) => {
   const nextPage = Math.min(Math.max(1, page), normalizedPageCount.value)
@@ -46,47 +50,34 @@ const goToPage = (page: number) => {
           v-for="item in pageItems"
           :key="item"
         >
-          <button
-            type="button"
-            class="inline-grid h-11 min-w-11 cursor-pointer place-items-center rounded-token border border-line px-(--space-1) font-display text-[24px] leading-none text-ink transition-[background-color,border-color,color,transform] duration-200 hover:border-ink hover:bg-ink hover:text-paper focus-visible:border-ink focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none active:scale-[0.98] disabled:cursor-default disabled:border-ink disabled:bg-ink disabled:text-paper disabled:active:scale-100"
+          <AppButton
+            class="min-w-11 px-(--space-1) font-display text-[24px] leading-none"
+            :active="item === normalizedPage"
             :aria-current="item === normalizedPage ? 'page' : undefined"
             :disabled="item === normalizedPage"
             @click="goToPage(item)"
           >
             {{ item.toString().padStart(2, "0") }}
-          </button>
+          </AppButton>
         </li>
       </ol>
 
       <div class="flex justify-end gap-(--space-1) max-[640px]:justify-start">
-        <button
-          type="button"
-          class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-token border border-line text-ink transition-[background-color,border-color,color,opacity,transform] duration-200 hover:border-ink hover:bg-ink hover:text-paper focus-visible:border-ink focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none active:scale-[0.98] disabled:cursor-default disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-transparent disabled:hover:text-ink disabled:active:scale-100"
-          :disabled="normalizedPage <= 1"
-          aria-label="上一页"
-          @click="goToPage(normalizedPage - 1)"
+        <AppButton
+          v-for="arrow in paginationArrows"
+          :key="arrow.label"
+          class="w-11 px-0"
+          :disabled="normalizedPage + arrow.offset < 1 || normalizedPage + arrow.offset > normalizedPageCount"
+          :aria-label="arrow.label"
+          @click="goToPage(normalizedPage + arrow.offset)"
         >
           <Icon
-            name="lucide:arrow-left"
+            :name="arrow.icon"
             mode="svg"
             class="h-4 w-4"
             aria-hidden="true"
           />
-        </button>
-        <button
-          type="button"
-          class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-token border border-line text-ink transition-[background-color,border-color,color,opacity,transform] duration-200 hover:border-ink hover:bg-ink hover:text-paper focus-visible:border-ink focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none active:scale-[0.98] disabled:cursor-default disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-transparent disabled:hover:text-ink disabled:active:scale-100"
-          :disabled="normalizedPage >= normalizedPageCount"
-          aria-label="下一页"
-          @click="goToPage(normalizedPage + 1)"
-        >
-          <Icon
-            name="lucide:arrow-right"
-            mode="svg"
-            class="h-4 w-4"
-            aria-hidden="true"
-          />
-        </button>
+        </AppButton>
       </div>
     </div>
   </nav>

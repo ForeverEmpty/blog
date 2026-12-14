@@ -38,6 +38,8 @@ const {
   draftDate,
   draftScheduledAt,
   draftLocked,
+  draftPassword,
+  removePassword,
   draftPinned,
   draftWorkflowStatus,
   draftMarkdown,
@@ -89,6 +91,8 @@ watch([isActive, newArticleRequested, articlesLoaded], ([active, requested, load
     v-model:draft-description="draftDescription"
     v-model:draft-workflow-status="draftWorkflowStatus"
     v-model:draft-locked="draftLocked"
+    v-model:draft-password="draftPassword"
+    v-model:remove-password="removePassword"
     v-model:draft-pinned="draftPinned"
     v-model:draft-markdown="draftMarkdown"
     :managed-articles="managedArticles"

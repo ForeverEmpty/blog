@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
     await createArticleVersion(current, 'article.restore.before')
   }
 
-  const article = await saveArticle(version)
+  const article = await saveArticle({ ...version, locked: current?.locked || version.locked })
   invalidatePublicArticleCache(article.slug)
 
   await deleteArticleAutosave(article.slug)

@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="Value extends string">
 import type { SelectOption } from '~/utils/selectOptions'
+import { getAnchoredPopupStyle, trackAnchoredPopup } from '~/utils/anchoredPopup'
 
 const props = withDefaults(defineProps<{
   options: readonly SelectOption<Value>[]
@@ -26,7 +27,7 @@ const popup = ref<HTMLElement | null>(null)
 const open = ref(false)
 const query = ref('')
 const activeIndex = ref(0)
-const popupStyle = shallowRef<Record<string, string>>({})
+const popupStyle = shallowRef<ReturnType<typeof getAnchoredPopupStyle>>()
 let typeahead = ''
 let lastTypedAt = 0
 
@@ -74,34 +75,16 @@ const close = () => {
 }
 
 const placePopup = () => {
-  const rect = control.value?.getBoundingClientRect()
-  if (!rect?.width) {
+  const style = getAnchoredPopupStyle(control.value, {
+    minWidth: 168,
+    maxHeight: 280,
+    preferredHeight: Math.min(280, Math.max(44, visibleOptions.value.length * 38 + 8))
+  })
+  if (!style) {
     close()
     return false
   }
-
-  const viewport = window.visualViewport
-  const left = (viewport?.offsetLeft ?? 0) + 8
-  const top = (viewport?.offsetTop ?? 0) + 8
-  const right = left + (viewport?.width ?? document.documentElement.clientWidth) - 16
-  const bottom = top + (viewport?.height ?? window.innerHeight) - 16
-  if (rect.bottom < top || rect.top > bottom || rect.right < left || rect.left > right) {
-    close()
-    return false
-  }
-
-  const gap = 5
-  const width = Math.min(Math.max(rect.width, 168), right - left)
-  const height = Math.min(280, Math.max(44, visibleOptions.value.length * 38 + 8))
-  const below = bottom - rect.bottom - gap
-  const above = rect.top - top - gap
-  const opensUp = below < height && above > below
-  popupStyle.value = {
-    left: `${Math.max(left, Math.min(rect.left, right - width))}px`,
-    width: `${width}px`,
-    ...(opensUp ? { bottom: `${window.innerHeight - rect.top + gap}px` } : { top: `${rect.bottom + gap}px` }),
-    maxHeight: `${Math.max(0, Math.min(280, opensUp ? above : below))}px`
-  }
+  popupStyle.value = style
   return true
 }
 
@@ -179,7 +162,8 @@ const handleKeydown = (event: KeyboardEvent) => {
 }
 
 watch(open, (expanded, _, onCleanup) => {
-  if (!expanded) return
+  const anchor = control.value
+  if (!expanded || !anchor) return
 
   const listeners = new AbortController()
   const { signal } = listeners
@@ -187,25 +171,12 @@ watch(open, (expanded, _, onCleanup) => {
     const path = event.composedPath()
     if (!path.includes(control.value!) && !path.includes(popup.value!)) close()
   }
-  const reposition = (event: Event) => {
-    if (event.target !== popup.value) placePopup()
-  }
   document.addEventListener('pointerdown', closeOutside, { capture: true, signal })
   document.addEventListener('focusin', closeOutside, { signal })
-  window.addEventListener('scroll', reposition, { passive: true, capture: true, signal })
-  window.addEventListener('resize', reposition, { signal })
-  window.visualViewport?.addEventListener('resize', reposition, { signal })
-  window.visualViewport?.addEventListener('scroll', reposition, { signal })
-  const observer = new ResizeObserver(placePopup)
-  const visibility = new IntersectionObserver(([entry]) => { if (entry && !entry.isIntersecting) close() })
-  if (control.value) {
-    observer.observe(control.value)
-    visibility.observe(control.value)
-  }
+  const stopTracking = trackAnchoredPopup(anchor, event => event.target !== popup.value, placePopup, close)
   onCleanup(() => {
     listeners.abort()
-    observer.disconnect()
-    visibility.disconnect()
+    stopTracking()
   })
 })
 

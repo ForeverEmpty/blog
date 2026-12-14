@@ -1,18 +1,21 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import type { H3Event } from 'h3'
+import { getArticleAccess } from './articleAccess'
 
 import { canReadArticleBody, findArticleSource, isArticlePublic, readArticle, readArticles } from './adminStorage'
 import type { AdminArticle } from './adminStorage'
 import { writeAtomicFile } from './atomicFile'
 
-type PublicArticleMetadata = Omit<AdminArticle, 'markdown'>
+type PublicArticleMetadata = Omit<AdminArticle, 'markdown' | 'passwordId'>
 
 export type PublicArticleListItem = PublicArticleMetadata & {
   contentText?: string
 }
 
 export type PublicArticle = PublicArticleMetadata & {
+  passwordRequired: boolean
   body?: Record<string, unknown>
 }
 
@@ -93,7 +96,7 @@ const stripMarkdownForSearch = (markdown: string) => (
     .trim()
 )
 
-const toIndexedArticle = ({ markdown, ...metadata }: AdminArticle): PublicArticleListItem => {
+const toIndexedArticle = ({ markdown, passwordId, ...metadata }: AdminArticle): PublicArticleListItem => {
   return metadata.locked ? metadata : { ...metadata, contentText: stripMarkdownForSearch(markdown) }
 }
 
@@ -181,17 +184,17 @@ export const readPublicArticles = async (options: PublicArticleListOptions = {})
   return publicArticles
 }
 
-export const readReadableArticleSource = async (slug: string) => {
+export const readReadableArticleSource = async (event: H3Event, slug: string) => {
   const source = await findArticleSource(slug)
-
-  if (!source || !canReadArticleBody(source.article)) {
+  const access = source && await getArticleAccess(event, source.article)
+  if (!source || (access !== 'public' && access !== 'unlocked')) {
     throw createError({ statusCode: 404, statusMessage: 'Article content not found' })
   }
 
   return source
 }
 
-export const readPublicArticle = async (slug: string): Promise<PublicArticle | null> => {
+export const readPublicArticle = async (event: H3Event, slug: string): Promise<PublicArticle | null> => {
   const article = await readArticle(slug).catch(() => null)
 
   if (!article || !isArticlePublic(article)) {
@@ -199,17 +202,18 @@ export const readPublicArticle = async (slug: string): Promise<PublicArticle | n
     return null
   }
 
-  const { markdown, ...metadata } = article
-  if (!canReadArticleBody(article)) {
+  const { markdown, passwordId, ...metadata } = article
+  const access = await getArticleAccess(event, article)
+  if (access === 'blocked' || access === 'password-required') {
     publicArticleDetailCache.delete(slug)
-    return metadata
+    return access === 'blocked' ? null : { ...metadata, passwordRequired: true }
   }
 
   const now = Date.now()
   const signature = createHash('sha256').update(markdown).digest('hex')
   const cachedArticle = publicArticleDetailCache.get(slug)
   if (cachedArticle?.signature === signature && cachedArticle.expiresAt > now) {
-    return { ...metadata, body: cachedArticle.body }
+    return { ...metadata, passwordRequired: false, body: cachedArticle.body }
   }
 
   const { body } = await parseMarkdownBody(markdown, {
@@ -224,5 +228,5 @@ export const readPublicArticle = async (slug: string): Promise<PublicArticle | n
     expiresAt: now + publicArticleCacheTtlMs,
   })
 
-  return { ...metadata, body }
+  return { ...metadata, passwordRequired: false, body }
 }

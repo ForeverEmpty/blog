@@ -1,14 +1,6 @@
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug') || ''
-  const source = await findArticleSource(slug)
-  const article = source?.article
-
-  if (!article || !isArticlePublic(article)) {
-    throw createError({
-      statusCode: 404,
-      statusMessage: 'Article Not Found'
-    })
-  }
+  const { article } = await readReadableArticleSource(event, slug)
 
   const forwardedFor = getRequestHeader(event, 'x-forwarded-for')?.split(',')[0]?.trim()
   const ip = getRequestIP(event, { xForwardedFor: true }) || forwardedFor || 'unknown'

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { writeAtomicFile } from './atomicFile'
+import { isArticlePasswordId, readArticlePassword, storeArticlePassword } from './articlePasswordStore'
 
 export type AdminArticle = {
   id: string
@@ -17,6 +18,7 @@ export type AdminArticle = {
   workflowStatus: ArticleWorkflowStatus
   published: boolean
   locked: boolean
+  passwordId?: string
   pinned: boolean
   views: number
   tags: string[]
@@ -364,6 +366,7 @@ export const parseArticleMarkdown = (raw: string, fallbackSlug: string): AdminAr
     workflowStatus,
     published: isArticleMarkedPublished(workflowStatus),
     locked: frontmatter.locked === true,
+    passwordId: isArticlePasswordId(frontmatter.passwordId) ? frontmatter.passwordId : undefined,
     pinned: frontmatter.pinned === true,
     views: typeof frontmatter.views === 'number' ? frontmatter.views : 0,
     tags: Array.isArray(frontmatter.tags) ? frontmatter.tags.map(String) : [],
@@ -407,6 +410,7 @@ export const stringifyArticleMarkdown = (article: AdminArticle) => {
     `published: ${isArticleMarkedPublished(article.workflowStatus)}`,
     `locked: ${article.locked === true}`,
     `pinned: ${article.pinned === true}`,
+    ...(article.locked && article.passwordId ? [`passwordId: "${article.passwordId}"`] : []),
     'tags:'
   )
 
@@ -484,6 +488,13 @@ export const saveAboutPage = async (payload: Partial<AdminAboutPage>) => {
   return about
 }
 
+let pendingArticleWrite: Promise<unknown> = Promise.resolve()
+const mutateArticle = <T>(action: () => Promise<T>) => {
+  const result = pendingArticleWrite.then(action)
+  pendingArticleWrite = result.catch(() => {})
+  return result
+}
+
 const promoteReadyScheduledArticle = async (slug: string, raw: string, article: AdminArticle) => {
   const wasScheduled = /\bworkflowStatus:\s*['"]?scheduled['"]?(?:\s|$)/.test(raw)
 
@@ -498,9 +509,12 @@ const promoteReadyScheduledArticle = async (slug: string, raw: string, article: 
     published: true
   }
 
-  await writeAtomicFile(articleFilePath(slug), stringifyArticleMarkdown(promotedArticle))
-
-  return promotedArticle
+  return mutateArticle(async () => {
+    const current = await readArticleSource(slug)
+    if (current.raw !== raw) return current.article
+    await writeAtomicFile(articleFilePath(slug), stringifyArticleMarkdown(promotedArticle))
+    return promotedArticle
+  })
 }
 
 export const readArticles = async () => {
@@ -546,35 +560,30 @@ export const readArticle = async (slug: string) => {
   }
 }
 
-export const saveArticle = async (payload: Partial<AdminArticle> & { slug?: string; title: string }) => {
+export const saveArticle = (payload: Partial<AdminArticle> & { title: string; password?: string | null }) => mutateArticle(async () => {
   const slug = payload.slug ? payload.slug : slugify(payload.title)
   const previousSlug = typeof payload.id === 'string' && payload.id ? payload.id : slug
   assertSafeSlug(previousSlug)
 
-  if (previousSlug !== slug) {
-    const conflictingArticle = await readFile(articleFilePath(slug), 'utf8')
-      .then((raw) => parseArticleMarkdown(raw, slug))
-      .catch(() => null)
+  if (previousSlug !== slug && await findArticleSource(slug)) {
+    throw createError({ statusCode: 409, statusMessage: 'Article filename already exists' })
+  }
 
-    if (conflictingArticle) {
-      throw createError({
-        statusCode: 409,
-        statusMessage: 'Article filename already exists'
-      })
+  const existing = (await findArticleSource(previousSlug))?.article
+  const locked = payload.locked ?? existing?.locked ?? false
+  let passwordId: string | undefined
+  if (locked && typeof payload.password === 'string') {
+    passwordId = await storeArticlePassword(payload.password)
+  } else if (locked && payload.password === undefined) {
+    passwordId = existing?.passwordId
+    // Undoing a deletion restores the reference without sending the password to the browser.
+    if (!existing && isArticlePasswordId(payload.passwordId) && await readArticlePassword(payload.passwordId)) {
+      passwordId = payload.passwordId
     }
   }
 
-  const existing = await readFile(articleFilePath(previousSlug), 'utf8')
-    .then((raw) => parseArticleMarkdown(raw, previousSlug))
-    .catch(() => null)
-  const sameSlugExisting = previousSlug === slug
-    ? existing
-    : await readFile(articleFilePath(slug), 'utf8')
-    .then((raw) => parseArticleMarkdown(raw, slug))
-    .catch(() => null)
-
   const payloadScheduledAt = payload.workflowStatus === 'scheduled'
-    ? normalizeScheduledAt(payload.scheduledAt || existing?.scheduledAt || sameSlugExisting?.scheduledAt)
+    ? normalizeScheduledAt(payload.scheduledAt || existing?.scheduledAt)
     : undefined
   const workflowStatus = resolveArticleWorkflowStatus(payload.workflowStatus, payload.published, payloadScheduledAt)
   const scheduledAt = workflowStatus === 'scheduled' ? payloadScheduledAt : undefined
@@ -586,14 +595,15 @@ export const saveArticle = async (payload: Partial<AdminArticle> & { slug?: stri
     description: payload.description || '',
     date: payload.date || new Date().toISOString().slice(0, 10),
     scheduledAt,
-    author: payload.author || existing?.author || sameSlugExisting?.author || 'Chanko',
-    authorUrl: payload.authorUrl || existing?.authorUrl || sameSlugExisting?.authorUrl || '/about',
+    author: payload.author || existing?.author || 'Chanko',
+    authorUrl: payload.authorUrl || existing?.authorUrl || '/about',
     category: payload.category || '未分类',
     workflowStatus,
     published: isArticleMarkedPublished(workflowStatus),
-    locked: payload.locked === true,
+    locked,
+    passwordId,
     pinned: payload.pinned === true,
-    views: Math.max(0, Number(payload.views ?? existing?.views ?? sameSlugExisting?.views ?? 0)),
+    views: Math.max(0, Number(payload.views ?? existing?.views ?? 0)),
     tags: Array.isArray(payload.tags) ? payload.tags.map(String) : [],
     markdown: payload.markdown || ''
   }
@@ -605,11 +615,9 @@ export const saveArticle = async (payload: Partial<AdminArticle> & { slug?: stri
   }
 
   return article
-}
+})
 
-export const deleteArticle = async (slug: string) => {
-  await unlink(articleFilePath(slug))
-}
+export const deleteArticle = (slug: string) => mutateArticle(() => unlink(articleFilePath(slug)))
 
 const readJsonFile = async <T>(filePath: string, fallback: T): Promise<T> => {
   try {

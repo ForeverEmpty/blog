@@ -52,7 +52,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const slug = getRouterParam(event, "slug") || "";
-  const { raw, article } = await readReadableArticleSource(slug);
+  const { raw, article } = await readReadableArticleSource(event, slug);
   const contentHash = summaryHash(raw);
   const cacheKey = `${slug}/${contentHash}-${summaryHash(generationSettingsKey(settings))}`;
   const storage = useStorage("aiSummary");

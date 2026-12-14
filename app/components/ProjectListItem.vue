@@ -83,23 +83,21 @@ const tagClass = 'border border-line px-(--space-1) py-1 text-[12px] font-bold l
           :key="tag"
           :class="compact ? tagClass : undefined"
         >
-          <button
+          <AppButton
             v-if="!compact"
-            type="button"
-            class="hover:bg-paper hover:text-ink"
-            :class="tagClass"
+            size="xs"
+            class="rounded-none"
             @click="emit('filter', 'tag', tag)"
           >
             <AppSearchHighlight :text="tag" :terms="highlightTerms" />
-          </button>
+          </AppButton>
           <template v-else>{{ tag }}</template>
         </li>
       </ul>
     </div>
 
     <div class="relative z-1 grid gap-(--space-1) justify-self-stretch max-[900px]:col-start-2 max-[900px]:grid-cols-2 max-[520px]:col-start-auto max-[520px]:grid-cols-1">
-      <a
-        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-token border border-line bg-paper px-(--space-2) text-sm font-bold tracking-normal text-ink! transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:border-paper hover:bg-paper hover:text-ink! focus-visible:border-paper focus-visible:bg-paper focus-visible:text-ink! focus-visible:outline-none active:scale-[0.98]"
+      <AppLinkButton
         :href="project.launchUrl"
         target="_blank"
         rel="noreferrer"
@@ -111,9 +109,8 @@ const tagClass = 'border border-line px-(--space-1) py-1 text-[12px] font-bold l
           aria-hidden="true"
         />
         访问项目
-      </a>
-      <a
-        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-token border border-line bg-transparent px-(--space-2) text-sm font-bold tracking-normal text-ink! transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:border-paper hover:bg-paper hover:text-ink! focus-visible:border-paper focus-visible:bg-paper focus-visible:text-ink! focus-visible:outline-none active:scale-[0.98] group-hover:text-paper! group-focus-within:text-paper!"
+      </AppLinkButton>
+      <AppLinkButton
         :href="project.sourceUrl"
         target="_blank"
         rel="noreferrer"
@@ -125,7 +122,7 @@ const tagClass = 'border border-line px-(--space-1) py-1 text-[12px] font-bold l
           aria-hidden="true"
         />
         源码仓库
-      </a>
+      </AppLinkButton>
     </div>
   </article>
 </template>

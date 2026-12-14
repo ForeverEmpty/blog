@@ -1,10 +1,35 @@
 <script setup lang="ts">
 import { searchFilterExpression, useListQuery } from "~/composables/useListQuery";
+import { toSelectOptions } from "~/utils/selectOptions";
 import type { PublicArticleListItem } from "~~/server/utils/publicArticles";
 
 const appConfig = useAppConfig();
 const { searchContentItems } = useArticleSearch();
-const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, clearFilters, paginate } = useListQuery();
+const route = useRoute();
+const router = useRouter();
+const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, clearFilters, paginate } = useListQuery(["locked"]);
+const searchInput = ref(freeSearchQuery.value);
+watch(freeSearchQuery, value => { searchInput.value = value; });
+const lockOptions = [
+  { value: "", label: "全部状态" },
+  { value: "false", label: "公开" },
+  { value: "true", label: "已上锁" },
+];
+const lockFilter = computed(() => lockOptions.find(option => option.value === route.query.locked)?.value || "");
+
+const applyFilter = (key: "category" | "tag" | "locked" | "q", value: string) => {
+  const query = { ...route.query };
+  delete query.page;
+  if (key === "tag") delete query.tags;
+  if (key === "q") delete query.search;
+  if (value) query[key] = value;
+  else delete query[key];
+  return router.push({ query });
+};
+const resetFilters = () => {
+  searchInput.value = "";
+  return clearFilters();
+};
 const articleListPath = computed(() => freeSearchQuery.value ? "/api/blog?search=1" : "/api/blog");
 
 const { data: articles } = await useAsyncData(() => `blog-list:${articleListPath.value}`, () =>
@@ -15,16 +40,28 @@ const { data: articles } = await useAsyncData(() => `blog-list:${articleListPath
 );
 
 const publicArticles = computed(() => sortArticles(articles.value).filter(isPublicArticle));
+const filterOptions = (label: string, values: string[]) => [
+  { value: "", label },
+  ...toSelectOptions([...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"))),
+];
+const categoryOptions = computed(() => filterOptions("全部分类", publicArticles.value.map(item => item.category)));
+const tagOptions = computed(() => filterOptions("全部标签", publicArticles.value.flatMap(item => item.tags)));
 const structuredSearchQuery = computed(() => [
   freeSearchQuery.value,
+  lockFilter.value && `locked=${lockFilter.value}`,
   ...selectedCategories.value.map((category) => searchFilterExpression("category", category)),
   ...selectedTags.value.map((tag) => searchFilterExpression("tag", tag)),
 ].filter(Boolean).join(" "));
-const filteredArticles = computed(() => (
-  structuredSearchQuery.value
-    ? searchContentItems(publicArticles.value, structuredSearchQuery.value)
-    : publicArticles.value
-));
+const filteredArticles = computed(() => {
+  const categories = selectedCategories.value;
+  const tags = selectedTags.value;
+  const candidates = publicArticles.value.filter(article =>
+    (!categories.length || categories.includes(article.category)) &&
+    (!tags.length || article.tags.some(tag => tags.includes(tag))) &&
+    (!lockFilter.value || article.locked === (lockFilter.value === "true"))
+  );
+  return freeSearchQuery.value ? searchContentItems(candidates, freeSearchQuery.value) : candidates;
+});
 const isFiltered = computed(() => structuredSearchQuery.value.length > 0);
 const pageSize = computed(() => appConfig.blogList.pageSize);
 const { count: articleCount, currentPage, pageCount, startIndex, pageItems: paginatedArticles, setPage } = paginate(filteredArticles, pageSize);
@@ -76,42 +113,42 @@ useSiteSeo({
             </p>
           </div>
 
-          <div
-            v-if="isFiltered"
-            class="flex flex-wrap items-center justify-between gap-(--space-2) border-y border-line py-(--space-2)"
-            aria-label="当前文章筛选"
+          <form
+            role="search"
+            aria-label="文章筛选"
+            class="grid gap-(--space-2) border-y border-line py-(--space-2)"
+            @submit.prevent="applyFilter('q', searchInput.trim())"
           >
-            <div class="flex flex-wrap items-center gap-(--space-1) text-sm font-bold uppercase tracking-normal text-muted">
-              <span>筛选结果</span>
-              <span
-                v-for="category in selectedCategories"
-                :key="`category-${category}`"
-                class="border border-line px-(--space-1) py-1 text-ink"
-              >
-                category={{ category }}
-              </span>
-              <span
-                v-for="tag in selectedTags"
-                :key="`tag-${tag}`"
-                class="border border-line px-(--space-1) py-1 text-ink"
-              >
-                tag={{ tag }}
-              </span>
-              <span
-                v-if="freeSearchQuery"
-                class="border border-line px-(--space-1) py-1 text-ink"
-              >
-                q={{ freeSearchQuery }}
-              </span>
+            <div class="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] items-end gap-(--space-2) max-[1200px]:grid-cols-2 max-[520px]:grid-cols-1">
+              <div class="flex min-w-0 items-end gap-2">
+                <label class="grid min-w-0 flex-1 gap-1 text-sm font-bold text-muted">
+                  关键词
+                  <input v-model="searchInput" type="search" placeholder="搜索文章" class="min-h-11 min-w-0 border border-line bg-paper px-3 text-ink outline-none focus:border-ink">
+                </label>
+                <AppButton type="submit" variant="solid" class="rounded-none" aria-label="搜索文章">
+                  <Icon name="lucide:search" mode="svg" class="size-4" aria-hidden="true" />
+                </AppButton>
+              </div>
+              <AppSelect
+                label="分类" size="md" searchable search-placeholder="搜索分类"
+                :options="categoryOptions" :model-value="selectedCategories.join('、')"
+                @update:model-value="applyFilter('category', $event)"
+              />
+              <AppSelect
+                label="标签" size="md" searchable search-placeholder="搜索标签"
+                :options="tagOptions" :model-value="selectedTags.join('、')"
+                @update:model-value="applyFilter('tag', $event)"
+              />
+              <AppSelect
+                label="访问状态" size="md" :options="lockOptions" :model-value="lockFilter"
+                @update:model-value="applyFilter('locked', $event)"
+              />
             </div>
-            <button
-              type="button"
-              class="border border-line bg-paper px-(--space-2) py-(--space-1) text-sm font-bold uppercase tracking-normal text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
-              @click="clearFilters"
-            >
-              清除筛选
-            </button>
-          </div>
+            <div v-if="isFiltered" class="flex items-center justify-between gap-2 text-sm font-bold text-muted">
+              <span>找到 {{ articleCount }} 篇文章</span>
+              <AppButton size="sm" class="rounded-none" @click="resetFilters">清除筛选</AppButton>
+            </div>
+          </form>
 
           <ArticleList
             v-if="filteredArticles.length > 0"
@@ -131,6 +168,7 @@ useSiteSeo({
             @change="setPage"
           />
 
+          <p v-else-if="isFiltered" role="status" class="m-0 py-(--space-4) text-muted">没有符合条件的文章，请调整筛选条件。</p>
           <div v-else class="grid border-t border-line" aria-label="文章列表空状态">
             <div
               class="group grid min-h-76 grid-cols-[minmax(0,1fr)_auto] items-end gap-(--space-4) border-b border-line px-(--space-2) py-(--space-6) transition-colors duration-300 ease-[cubic-bezier(.16,1,.3,1)] hover:bg-ink hover:text-paper max-[760px]:grid-cols-1"

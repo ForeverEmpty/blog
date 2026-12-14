@@ -261,11 +261,6 @@ const calendarCellTitle = (dateKey: string, articles: SiteControlArticle[]) => {
 const calendarDayHref = (dateKey: string) => (
   `/blog?q=${encodeURIComponent(`date="${dateKey}"`)}`
 )
-const isInternalLink = (href: string) => (
-  href.startsWith('/') &&
-  !href.startsWith('//') &&
-  !/\/[^/?#]+\.[^/?#]+(?:[?#].*)?$/.test(href)
-)
 const toggleReadingMode = () => {
   setReadingMode(!isReadingMode.value)
   closePanel()
@@ -417,14 +412,14 @@ onBeforeUnmount(() => {
                 </h3>
               </div>
               <div class="flex min-h-8 justify-end">
-                <button
+                <AppButton
                   v-if="visibleNotifications.length > 0"
-                  type="button"
-                  class="min-h-8 border border-line px-(--space-1) text-[12px] font-bold text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+                  size="xs"
+                  class="rounded-none"
                   @click="markAllRead"
                 >
                   全部已读
-                </button>
+                </AppButton>
               </div>
             </header>
 
@@ -468,30 +463,23 @@ onBeforeUnmount(() => {
                 </p>
 
                 <div class="flex flex-wrap items-center gap-(--space-1)">
-                  <NuxtLink
-                    v-if="item.href && isInternalLink(item.href)"
-                    class="inline-flex min-h-9 items-center border border-line px-(--space-1) text-[12px] font-bold text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                    :to="item.href"
-                    @click="addReadId(item.id)"
-                  >
-                    {{ item.hrefLabel || '查看详情' }}
-                  </NuxtLink>
-                  <a
-                    v-else-if="item.href"
-                    class="inline-flex min-h-9 items-center border border-line px-(--space-1) text-[12px] font-bold text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+                  <AppLinkButton
+                    v-if="item.href"
+                    size="xs"
+                    class="rounded-none"
                     :href="item.href"
                     @click="addReadId(item.id)"
                   >
                     {{ item.hrefLabel || '查看详情' }}
-                  </a>
-                  <button
+                  </AppLinkButton>
+                  <AppButton
                     v-if="!readIds.includes(item.id)"
-                    type="button"
-                    class="inline-flex min-h-9 items-center border border-line px-(--space-1) text-[12px] font-bold text-muted transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+                    size="xs"
+                    class="rounded-none"
                     @click="addReadId(item.id)"
                   >
                     标为已读
-                  </button>
+                  </AppButton>
                 </div>
               </article>
 
@@ -507,14 +495,14 @@ onBeforeUnmount(() => {
                   <p class="m-0 text-sm leading-[1.6] text-muted">
                     新的站内通知会显示在这里。
                   </p>
-                  <button
+                  <AppButton
                     v-if="hasDismissedNotifications"
-                    type="button"
-                    class="mx-auto mt-(--space-1) inline-flex min-h-9 items-center border border-line px-(--space-1) text-[12px] font-bold text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+                    size="xs"
+                    class="mx-auto mt-(--space-1) rounded-none"
                     @click="restoreDismissed"
                   >
                     恢复已关闭通知
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </div>
@@ -599,10 +587,9 @@ onBeforeUnmount(() => {
 
             <section class="grid gap-(--space-2)" aria-label="快捷控制">
               <div class="grid grid-cols-3 gap-(--space-2) max-[560px]:grid-cols-1">
-                <button
-                  type="button"
-                  class="grid min-h-28 content-center justify-items-center gap-2 border p-(--space-2) text-center transition-colors duration-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
-                  :class="isReadingMode ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper'"
+                <AppButton
+                  variant="tile"
+                  :active="isReadingMode"
                   :disabled="!isArticlePage"
                   :aria-pressed="isReadingMode"
                   aria-keyshortcuts="Shift+R"
@@ -613,33 +600,33 @@ onBeforeUnmount(() => {
                   <span class="text-[11px] font-bold uppercase tracking-normal opacity-70">
                     Shift + R
                   </span>
-                </button>
+                </AppButton>
 
-                <NuxtLink
-                  class="group grid min-h-28 content-center justify-items-center gap-2 border p-(--space-2) text-center transition-colors duration-200 focus-visible:outline-none"
-                  :class="subscribeActive ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper'"
-                  :to="props.subscribeHref"
+                <AppLinkButton
+                  variant="tile"
+                  :active="subscribeActive"
+                  :href="props.subscribeHref"
                   @click="closePanel"
                 >
-                  <Icon name="lucide:rss" mode="svg" class="h-7 w-7 transition-colors duration-200 group-hover:text-paper group-focus-visible:text-paper" aria-hidden="true" />
-                  <span class="text-sm font-bold leading-tight transition-colors duration-200 group-hover:text-paper group-focus-visible:text-paper">{{ props.subscribeLabel }}</span>
-                  <span class="text-[11px] font-bold uppercase tracking-normal opacity-70 transition-colors duration-200 group-hover:text-paper group-focus-visible:text-paper">
+                  <Icon name="lucide:rss" mode="svg" class="h-7 w-7" aria-hidden="true" />
+                  <span class="text-sm font-bold leading-tight">{{ props.subscribeLabel }}</span>
+                  <span class="text-[11px] font-bold uppercase tracking-normal opacity-70">
                     Subscribe
                   </span>
-                </NuxtLink>
+                </AppLinkButton>
 
-                <NuxtLink
-                  class="group grid min-h-28 content-center justify-items-center gap-2 border p-(--space-2) text-center transition-colors duration-200 focus-visible:outline-none"
-                  :class="props.adminActive ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-ink hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper'"
-                  :to="props.adminHref"
+                <AppLinkButton
+                  variant="tile"
+                  :active="props.adminActive"
+                  :href="props.adminHref"
                   @click="closePanel"
                 >
-                  <Icon name="lucide:shield" mode="svg" class="h-7 w-7 transition-colors duration-200 group-hover:text-paper group-focus-visible:text-paper" aria-hidden="true" />
-                  <span class="text-sm font-bold leading-tight transition-colors duration-200 group-hover:text-paper group-focus-visible:text-paper">{{ props.adminLabel }}</span>
-                  <span class="text-[11px] font-bold uppercase tracking-normal opacity-70 transition-colors duration-200 group-hover:text-paper group-focus-visible:text-paper">
+                  <Icon name="lucide:shield" mode="svg" class="h-7 w-7" aria-hidden="true" />
+                  <span class="text-sm font-bold leading-tight">{{ props.adminLabel }}</span>
+                  <span class="text-[11px] font-bold uppercase tracking-normal opacity-70">
                     Admin
                   </span>
-                </NuxtLink>
+                </AppLinkButton>
               </div>
 
               <p v-if="!isArticlePage" class="m-0 border border-dashed border-line bg-code-surface p-(--space-2) text-sm leading-[1.6] text-muted">

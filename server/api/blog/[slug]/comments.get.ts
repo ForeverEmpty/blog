@@ -1,7 +1,8 @@
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug') || ''
 
-  await readReadableArticleSource(slug)
+  setHeader(event, 'cache-control', 'private, no-store')
+  await readReadableArticleSource(event, slug)
 
   const commentsBySlug = await readComments()
 

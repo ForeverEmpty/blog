@@ -58,14 +58,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const article = (await readArticles()).find((item) => item.slug === slug)
-
-  if (!article || !canReadArticleBody(article)) {
-    throw createError({
-      statusCode: 404,
-      statusMessage: 'Article not found'
-    })
-  }
+  await readReadableArticleSource(event, slug)
 
   const commentsBySlug = await readComments()
   const moderation = evaluateCommentModeration({

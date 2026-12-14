@@ -10,6 +10,8 @@ import { withAdminDatabase } from './adminDatabaseRouter'
 import { adminLogColumns, articleAutosaveColumns, articleVersionColumns, upsertDatabaseRows } from './adminDatabaseRows'
 import { writeAtomicFile } from './atomicFile'
 import { commentImageDirectory, commentImagePath, commentImageRoot, isCommentImageName } from './commentImages'
+import { articlePasswordDirectory, articlePasswordRoot, isArticlePasswordFile, readArticlePassword } from './articlePasswordStore'
+import { parseArticleMarkdown } from './adminStorage'
 
 export type AdminBackupFile = {
   path: string
@@ -352,6 +354,19 @@ export const createAdminBackup = async (scope: AdminBackupScope = 'full'): Promi
   const files = (await Promise.all(getBackupRoots(scope).map((root) => readDirectoryFiles(root))))
     .flat()
     .sort((a, b) => a.path.localeCompare(b.path))
+  if (scope === 'full' || scope === 'articles') {
+    const ids = new Set<string>()
+    for (const file of files) {
+      if (!file.path.startsWith('content/blog/')) continue
+      const { locked, passwordId } = parseArticleMarkdown(file.content, file.path)
+      if (locked && passwordId) ids.add(passwordId)
+    }
+    for (const id of ids) {
+      const record = await readArticlePassword(id)
+      if (!record) continue
+      files.push({ path: `${articlePasswordDirectory}/${id}.json`, encoding: 'utf8', content: JSON.stringify(record) + '\n' })
+    }
+  }
   const database = await createDatabaseBackup(scope)
 
   return {
@@ -413,6 +428,11 @@ const resolveRestorePath = (filePath: string) => {
     if (isCommentImageName(name)) return commentImagePath(name)
   }
 
+  if (filePath.startsWith(`${articlePasswordDirectory}/`)) {
+    const name = filePath.slice(articlePasswordDirectory.length + 1)
+    if (isArticlePasswordFile(name)) return resolve(articlePasswordRoot(), name)
+  }
+
   if (filePath.startsWith('public/media/') && allowedMediaExtensions.has(extname(filePath).toLowerCase())) {
     const target = resolve(process.cwd(), filePath)
 
@@ -442,7 +462,7 @@ const getBackupFileBuffer = (file: AdminBackupFile) => (
 )
 
 const getBackupFileCategory = (filePath: string): AdminBackupScope => {
-  if (filePath.startsWith('content/blog/')) {
+  if (filePath.startsWith('content/blog/') || filePath.startsWith(`${articlePasswordDirectory}/`)) {
     return 'articles'
   }
 
@@ -628,7 +648,8 @@ export const restoreAdminBackup = async (backup: unknown) => {
       continue
     }
 
-    await writeAtomicFile(target, content)
+    const privateFile = file.path.startsWith(`${articlePasswordDirectory}/`)
+    await writeAtomicFile(target, content, privateFile ? 0o600 : undefined)
   }
 
   invalidatePublicArticleCache()

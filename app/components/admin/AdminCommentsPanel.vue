@@ -449,14 +449,15 @@ const formatTime = (value: string) => {
                 class="inline-flex max-w-full items-center gap-1 border border-line bg-paper px-2 py-1 font-mono text-[13px] leading-none text-ink"
               >
                 <span class="truncate">{{ item }}</span>
-                <button
-                  type="button"
-                  class="grid h-5 w-5 place-items-center text-muted transition-colors duration-200 hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+                <AppButton
+                  variant="icon"
+                  size="xs"
+                  class="min-h-5 w-5"
                   :aria-label="`删除 ${item}`"
                   @click="removeRuleItem(config.key, item)"
                 >
                   <Icon name="lucide:x" mode="svg" class="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                </AppButton>
               </span>
             </div>
             <p v-else class="m-0 border border-dashed border-line bg-code-surface p-(--space-2) text-sm text-muted">
@@ -601,29 +602,29 @@ const formatTime = (value: string) => {
             {{ formatTime(comment.createdAt) }} / {{ comment.ip || '无 IP' }}
           </p>
           <div class="flex flex-wrap gap-(--space-1) pt-1">
-            <button
-              type="button"
-              class="border border-line px-1 py-0.5 text-[12px] uppercase tracking-normal transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+            <AppButton
+              size="xs"
+              class="rounded-none uppercase"
               @click="setQuickFilter(comment.author)"
             >
               同作者
-            </button>
-            <button
-              type="button"
-              class="border border-line px-1 py-0.5 text-[12px] uppercase tracking-normal transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+            </AppButton>
+            <AppButton
+              size="xs"
+              class="rounded-none uppercase"
               :disabled="!comment.mail"
               @click="setQuickFilter(comment.mail)"
             >
               同邮箱
-            </button>
-            <button
-              type="button"
-              class="border border-line px-1 py-0.5 text-[12px] uppercase tracking-normal transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none disabled:opacity-40"
+            </AppButton>
+            <AppButton
+              size="xs"
+              class="rounded-none uppercase"
               :disabled="!comment.ip"
               @click="setQuickFilter(comment.ip)"
             >
               同 IP
-            </button>
+            </AppButton>
           </div>
         </div>
 

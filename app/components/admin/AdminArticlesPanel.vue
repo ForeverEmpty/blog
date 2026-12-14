@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ArticlePublishCheck, ArticleWorkflowStatus, ManagedArticle, ManagedArticleAutosave, ManagedArticleVersion, PreviewArticle } from '~/types/admin'
 import { useMarkdownScrollSync } from '~/composables/admin/useMarkdownScrollSync'
+import type { MarkdownTemplate, MarkdownTemplateGroup, MarkdownToolbarItem } from '~/types/adminMarkdown'
+import { parseMarkdownTemplateGroups } from '~/utils/adminMarkdownTemplates'
 import { toSelectOptions } from '~/utils/selectOptions'
 
 const props = defineProps<{
@@ -32,7 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   createArticle: []
   selectArticle: [article: ManagedArticle]
-  toggleArticleLock: [article: ManagedArticle]
+  toggleArticleLock: [article: ManagedArticle, password?: string]
   toggleArticlePinned: [article: ManagedArticle]
   setArticleWorkflowStatus: [article: ManagedArticle, status: ArticleWorkflowStatus]
   deleteArticle: [article: ManagedArticle]
@@ -59,6 +61,20 @@ const draftTags = defineModel<string>('draftTags', { required: true })
 const draftDescription = defineModel<string>('draftDescription', { required: true })
 const draftWorkflowStatus = defineModel<ArticleWorkflowStatus>('draftWorkflowStatus', { required: true })
 const draftLocked = defineModel<boolean>('draftLocked', { required: true })
+const draftPassword = defineModel<string>('draftPassword', { required: true })
+const removePassword = defineModel<boolean>('removePassword', { required: true })
+const lockTarget = ref<ManagedArticle>()
+const quickPassword = ref('')
+const closeLockDialog = () => {
+  lockTarget.value = undefined
+  quickPassword.value = ''
+}
+const confirmLock = () => {
+  if (!lockTarget.value || (quickPassword.value && !quickPassword.value.trim())) return
+  emit('toggleArticleLock', lockTarget.value, quickPassword.value || undefined)
+  closeLockDialog()
+}
+onDeactivated(closeLockDialog)
 const draftPinned = defineModel<boolean>('draftPinned', { required: true })
 const draftMarkdown = defineModel<string>('draftMarkdown', { required: true })
 
@@ -72,33 +88,6 @@ const articleStateOptions = computed(() => [
   { value: 'pinned', label: '已置顶' },
   { value: 'unpinned', label: '未置顶' }
 ])
-
-type MarkdownTemplate = {
-  label: string
-  icon?: string
-  content: string
-  placeholder?: string
-  block?: boolean
-}
-
-type MarkdownTemplateGroup = {
-  group: string
-  templates: MarkdownTemplate[]
-}
-
-type MarkdownToolbarAction = {
-  label: string
-  icon?: string
-  run: () => void | Promise<void>
-}
-
-type MarkdownToolbarMenu = {
-  label: string
-  icon?: string
-  actions: MarkdownToolbarAction[]
-}
-
-type MarkdownToolbarItem = MarkdownToolbarAction | MarkdownToolbarMenu
 
 type MarkdownEditHistoryEntry = {
   before: string
@@ -222,78 +211,6 @@ const normalizeDraftSlugInput = (value: string) => (
 )
 const normalizeDraftSlugField = () => {
   draftSlug.value = normalizeDraftSlugInput(draftSlug.value)
-}
-
-const normalizeMarkdownTemplate = (value: unknown): MarkdownTemplate | null => {
-  if (!value || typeof value !== 'object') {
-    return null
-  }
-
-  const template = value as Record<string, unknown>
-  const label = typeof template.label === 'string' ? template.label.trim() : ''
-  const content = typeof template.content === 'string' ? template.content : ''
-
-  if (!label || !content) {
-    return null
-  }
-
-  return {
-    label,
-    icon: typeof template.icon === 'string' && template.icon.trim() ? template.icon.trim() : undefined,
-    content,
-    placeholder: typeof template.placeholder === 'string' ? template.placeholder : undefined,
-    block: template.block === true
-  }
-}
-
-const normalizeMarkdownTemplateGroup = (value: unknown, fallbackGroup = '模板'): MarkdownTemplateGroup | null => {
-  if (!value || typeof value !== 'object') {
-    return null
-  }
-
-  const group = value as Record<string, unknown>
-  const label = typeof group.group === 'string' && group.group.trim() ? group.group.trim() : fallbackGroup
-  const templates = parseMarkdownTemplates(group.templates)
-
-  if (templates.length === 0) {
-    return null
-  }
-
-  return {
-    group: label,
-    templates
-  }
-}
-
-const parseMarkdownTemplates = (source: unknown): MarkdownTemplate[] => {
-  if (!Array.isArray(source)) {
-    return []
-  }
-
-  return source
-    .map((template) => normalizeMarkdownTemplate(template))
-    .filter((template): template is MarkdownTemplate => Boolean(template))
-}
-
-const parseMarkdownTemplateGroups = (source: unknown, fallbackGroup = '模板'): MarkdownTemplateGroup[] => {
-  if (!Array.isArray(source)) {
-    return []
-  }
-
-  const directTemplates = parseMarkdownTemplates(source)
-
-  if (directTemplates.length > 0) {
-    return [
-      {
-        group: fallbackGroup,
-        templates: directTemplates
-      }
-    ]
-  }
-
-  return source
-    .map((group) => normalizeMarkdownTemplateGroup(group, fallbackGroup))
-    .filter((group): group is MarkdownTemplateGroup => Boolean(group))
 }
 
 const flattenMarkdownTemplateGroups = (groups: MarkdownTemplateGroup[]) => (
@@ -561,28 +478,6 @@ const insertMarkdownLinePrefix = async (prefix: string, placeholder: string, num
     lineStart,
     lineStart + inserted.length
   )
-}
-
-const isMarkdownToolbarMenu = (item: MarkdownToolbarItem): item is MarkdownToolbarMenu => (
-  'actions' in item
-)
-
-const closeToolbarMenu = (event: MouseEvent) => {
-  const target = event.currentTarget
-
-  if (!(target instanceof HTMLElement)) {
-    return
-  }
-
-  target.closest('details')?.removeAttribute('open')
-}
-
-const runMarkdownToolbarAction = async (action: MarkdownToolbarAction, event?: MouseEvent) => {
-  await action.run()
-
-  if (event) {
-    closeToolbarMenu(event)
-  }
 }
 
 const markdownToolbarGroups = computed((): Array<{ group: string, items: MarkdownToolbarItem[] }> => [
@@ -940,6 +835,17 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="grid gap-(--space-4)" aria-label="文章管理">
+    <AdminConfirmDialog
+      :open="Boolean(lockTarget)"
+      title="文章上锁"
+      :message="lockTarget?.title || ''"
+      tone="warning"
+      confirm-label="确认上锁"
+      @confirm="confirmLock"
+      @cancel="closeLockDialog"
+    >
+      <AdminArticlePassword v-model="quickPassword" @keydown.enter.prevent="confirmLock" />
+    </AdminConfirmDialog>
     <section class="grid border-y border-line" aria-label="文章列表管理">
       <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-(--space-2) border-b border-line p-(--space-2) max-[980px]:grid-cols-1">
         <div class="grid gap-1">
@@ -1032,7 +938,7 @@ onBeforeUnmount(() => {
                 :aria-label="`切换文章工作流：${article.title}`"
                 @update:model-value="emit('setArticleWorkflowStatus', article, $event)"
               />
-              <AppButton size="sm" :disabled="props.saving" @click="emit('toggleArticleLock', article)">
+              <AppButton size="sm" :disabled="props.saving" @click="article.locked ? emit('toggleArticleLock', article) : lockTarget = article">
                 <Icon :name="article.locked ? 'lucide:lock-open' : 'lucide:lock'" mode="svg" class="h-4 w-4" aria-hidden="true" />
                 {{ article.locked ? '解锁' : '上锁' }}
               </AppButton>
@@ -1195,7 +1101,7 @@ onBeforeUnmount(() => {
             >
           </label>
           <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-line px-(--space-2) text-sm font-bold text-muted">
-            <input v-model="draftLocked" type="checkbox" class="accent-ink">
+            <input v-model="draftLocked" type="checkbox" :disabled="props.saving" class="accent-ink">
             上锁
           </label>
           <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-line px-(--space-2) text-sm font-bold text-muted">
@@ -1210,6 +1116,13 @@ onBeforeUnmount(() => {
             {{ props.autosaveStatus }}
           </span>
         </div>
+        <AdminArticlePassword
+          v-if="draftLocked"
+          v-model="draftPassword"
+          v-model:remove="removePassword"
+          :configured="props.managedArticles.some(item => item.id === props.selectedArticleId && item.passwordId)"
+          :disabled="props.saving"
+        />
         <p class="m-0 text-[13px] leading-[1.6] text-muted text-pretty">
           当前状态：{{ workflowStatusLabel(draftWorkflowStatus) }}。{{ workflowStatusDescription(draftWorkflowStatus) }}
           <span v-if="draftWorkflowStatus === 'published'">保存时会执行发布检查，通过后进入前台。</span>
@@ -1287,91 +1200,15 @@ onBeforeUnmount(() => {
             </span>
           </div>
           <div class="grid gap-1 border-b border-line bg-paper px-(--space-2) py-1" aria-label="Markdown 快捷栏">
-            <div class="flex min-h-10 flex-wrap items-stretch gap-1">
-              <div
-                v-for="group in markdownToolbarGroups"
-                :key="`markdown-toolbar-group-${group.group}`"
-                class="flex min-h-9 flex-wrap items-center gap-1 border-r border-line pr-1 last:border-r-0 last:pr-0"
-                :aria-label="group.group"
-              >
-                <template
-                  v-for="item in group.items"
-                  :key="`markdown-toolbar-item-${group.group}-${item.label}`"
-                >
-                  <details
-                    v-if="isMarkdownToolbarMenu(item)"
-                    class="group/menu relative"
-                  >
-                    <summary
-                      class="inline-flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-1 border border-line bg-paper px-2 text-[13px] font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-                      :title="item.label"
-                      :aria-label="item.label"
-                    >
-                      <Icon v-if="item.icon" :name="item.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                      <span>{{ item.label }}</span>
-                      <Icon name="lucide:chevron-down" mode="svg" class="h-3.5 w-3.5 transition-transform group-open/menu:rotate-180" aria-hidden="true" />
-                    </summary>
-                    <div class="absolute left-0 top-[calc(100%+4px)] z-30 grid min-w-32 gap-1 border border-line bg-paper p-1 shadow-[4px_4px_0_var(--color-line)]">
-                      <button
-                        v-for="action in item.actions"
-                        :key="`markdown-toolbar-menu-action-${group.group}-${item.label}-${action.label}`"
-                        type="button"
-                        class="inline-flex h-9 items-center gap-2 border border-transparent px-2 text-left text-[13px] font-bold text-ink transition-colors hover:border-line hover:bg-code-surface focus-visible:border-line focus-visible:bg-code-surface focus-visible:outline-none"
-                        :title="action.label"
-                        :aria-label="action.label"
-                        @click="runMarkdownToolbarAction(action, $event)"
-                      >
-                        <Icon v-if="action.icon" :name="action.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                        <span>{{ action.label }}</span>
-                      </button>
-                    </div>
-                  </details>
-                  <button
-                    v-else
-                    type="button"
-                    class="inline-grid h-9 min-w-9 place-items-center border border-line bg-paper px-2 text-sm font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                    :title="item.label"
-                    :aria-label="item.label"
-                    @click="item.run"
-                  >
-                    <Icon v-if="item.icon" :name="item.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                    <span v-else>{{ item.label }}</span>
-                  </button>
-                </template>
-              </div>
-              <details
-                v-for="(group, groupIndex) in markdownTemplateGroups"
-                :key="`markdown-template-group-${groupIndex}-${group.group}`"
-                class="group/menu relative flex min-h-9 flex-wrap items-center gap-1 border-r border-line pr-1 last:border-r-0 last:pr-0"
-                :aria-label="group.group"
-              >
-                <summary
-                  class="inline-flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-1 border border-line bg-paper px-2 text-[13px] font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-                  :title="`模板：${group.group}`"
-                  :aria-label="`模板：${group.group}`"
-                >
-                  <Icon name="lucide:blocks" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                  <span>{{ group.group }}</span>
-                  <Icon name="lucide:chevron-down" mode="svg" class="h-3.5 w-3.5 transition-transform group-open/menu:rotate-180" aria-hidden="true" />
-                </summary>
-                <div class="absolute left-0 top-[calc(100%+4px)] z-30 grid min-w-40 gap-1 border border-line bg-paper p-1 shadow-[4px_4px_0_var(--color-line)]">
-                  <button
-                    v-for="template in group.templates"
-                    :key="`markdown-template-${groupIndex}-${template.label}`"
-                    type="button"
-                    class="inline-flex h-9 items-center gap-2 border border-transparent px-2 text-left text-[13px] font-bold text-ink transition-colors hover:border-line hover:bg-code-surface focus-visible:border-line focus-visible:bg-code-surface focus-visible:outline-none"
-                    :title="`插入模板：${template.label}`"
-                    :aria-label="`插入模板：${template.label}`"
-                    @click="insertMarkdownTemplate(template); closeToolbarMenu($event)"
-                  >
-                    <Icon v-if="template.icon" :name="template.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                    <span>{{ template.label }}</span>
-                  </button>
-                </div>
-              </details>
-              <button
-                type="button"
-                class="inline-flex h-9 min-w-9 items-center justify-center gap-1 border border-line bg-code-surface px-2 text-[13px] font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+            <AdminMarkdownToolbar
+              :groups="markdownToolbarGroups"
+              :template-groups="markdownTemplateGroups"
+              @insert-template="insertMarkdownTemplate"
+            >
+              <AppButton
+                size="sm"
+                class="rounded-none"
+                :active="markdownTemplateConfigOpen"
                 :aria-expanded="markdownTemplateConfigOpen"
                 aria-controls="markdown-template-config"
                 title="模板配置"
@@ -1379,8 +1216,8 @@ onBeforeUnmount(() => {
               >
                 <Icon name="lucide:settings-2" mode="svg" class="h-4 w-4" aria-hidden="true" />
                 模板
-              </button>
-            </div>
+              </AppButton>
+            </AdminMarkdownToolbar>
             <div
               v-if="markdownTemplateConfigOpen"
               id="markdown-template-config"
@@ -1475,14 +1312,15 @@ onBeforeUnmount(() => {
                     >
                       <Icon v-if="template.icon" :name="template.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
                       {{ template.label }}
-                      <button
-                        type="button"
-                        class="ml-1 inline-grid h-6 w-6 place-items-center text-muted transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+                      <AppButton
+                        variant="icon"
+                        size="xs"
+                        class="ml-1 min-h-6 w-6"
                         :aria-label="`移除模板：${template.label}`"
                         @click="removeCustomMarkdownTemplate(groupIndex, templateIndex)"
                       >
                         <Icon name="lucide:x" mode="svg" class="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                      </AppButton>
                     </span>
                   </div>
                 </div>

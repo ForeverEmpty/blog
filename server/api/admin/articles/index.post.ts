@@ -1,3 +1,5 @@
+import { parseArticlePasswordChange } from '../../../utils/articlePasswordStore'
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
 
@@ -9,6 +11,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const slug = typeof body.slug === 'string' && body.slug ? body.slug : slugify(body.title)
+  const password = parseArticlePasswordChange(body.password)
+  if (body.locked !== undefined && typeof body.locked !== 'boolean') {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid lock state' })
+  }
   assertSafeSlug(slug)
 
   const previousSlug = typeof body.previousSlug === 'string' && body.previousSlug ? body.previousSlug : slug
@@ -33,6 +39,7 @@ export default defineEventHandler(async (event) => {
 
   const article = await saveArticle({
     ...body,
+    password,
     id: previousSlug,
     slug
   })

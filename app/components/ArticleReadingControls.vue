@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { NuxtLink } from '#components'
 import ThemeModeToggle from './ThemeModeToggle.vue'
 
 type AdjacentArticle = { path: string, title: string }
@@ -24,20 +23,19 @@ const adjacentLinks = computed(() => [
     aria-label="阅读模式工具"
   >
     <nav class="flex items-center gap-1" aria-label="阅读模式文章切换">
-      <component
-        :is="link.article ? NuxtLink : 'button'"
+      <AppButton
         v-for="link in adjacentLinks"
         :key="link.label"
-        :to="link.article?.path"
-        :type="link.article ? undefined : 'button'"
-        :disabled="link.article ? undefined : true"
+        variant="text"
+        :href="link.article?.path"
+        :disabled="!link.article"
         :aria-label="link.article ? `${link.label}：${link.article.title}` : `${link.label}（${link.boundary}）`"
         :title="link.article ? `${link.label}：${link.article.title}` : link.boundary"
-        class="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-token px-2 text-sm font-bold text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink"
+        class="min-w-11 gap-1.5 px-2 text-sm"
       >
         <Icon :name="link.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
         <span class="max-[520px]:sr-only">{{ link.label }}</span>
-      </component>
+      </AppButton>
     </nav>
 
     <ThemeModeToggle />

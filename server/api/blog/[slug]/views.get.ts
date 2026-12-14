@@ -6,7 +6,8 @@ export default defineEventHandler(async (event) => {
     return null
   })
 
-  if (!article || !isArticlePublic(article)) {
+  const access = article && await getArticleAccess(event, article)
+  if (!article || (access !== 'public' && access !== 'unlocked')) {
     throw createError({
       statusCode: 404,
       statusMessage: 'Article Not Found'

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useMarkdownScrollSync } from '~/composables/admin/useMarkdownScrollSync'
+import type { MarkdownTemplate, MarkdownToolbarItem } from '~/types/adminMarkdown'
+import { parseMarkdownTemplateGroups } from '~/utils/adminMarkdownTemplates'
 
 const props = defineProps<{
   saving: boolean
@@ -16,33 +18,6 @@ const emit = defineEmits<{
 const aboutTitle = defineModel<string>('aboutTitle', { required: true })
 const aboutDescription = defineModel<string>('aboutDescription', { required: true })
 const aboutMarkdown = defineModel<string>('aboutMarkdown', { required: true })
-
-type MarkdownTemplate = {
-  label: string
-  icon?: string
-  content: string
-  placeholder?: string
-  block?: boolean
-}
-
-type MarkdownTemplateGroup = {
-  group: string
-  templates: MarkdownTemplate[]
-}
-
-type MarkdownToolbarAction = {
-  label: string
-  icon?: string
-  run: () => void | Promise<void>
-}
-
-type MarkdownToolbarMenu = {
-  label: string
-  icon?: string
-  actions: MarkdownToolbarAction[]
-}
-
-type MarkdownToolbarItem = MarkdownToolbarAction | MarkdownToolbarMenu
 
 type MarkdownEditHistoryEntry = {
   before: string
@@ -69,78 +44,6 @@ const editorPreviewGridStyle = computed(() => ({
   '--editor-group-height': 'min(880px, calc(100vh - 128px))',
   '--editor-panel-height': 'min(430px, calc((100vh - 160px) / 2))'
 }))
-
-const normalizeMarkdownTemplate = (value: unknown): MarkdownTemplate | null => {
-  if (!value || typeof value !== 'object') {
-    return null
-  }
-
-  const template = value as Record<string, unknown>
-  const label = typeof template.label === 'string' ? template.label.trim() : ''
-  const content = typeof template.content === 'string' ? template.content : ''
-
-  if (!label || !content) {
-    return null
-  }
-
-  return {
-    label,
-    icon: typeof template.icon === 'string' && template.icon.trim() ? template.icon.trim() : undefined,
-    content,
-    placeholder: typeof template.placeholder === 'string' ? template.placeholder : undefined,
-    block: template.block === true
-  }
-}
-
-const parseMarkdownTemplates = (source: unknown): MarkdownTemplate[] => {
-  if (!Array.isArray(source)) {
-    return []
-  }
-
-  return source
-    .map((template) => normalizeMarkdownTemplate(template))
-    .filter((template): template is MarkdownTemplate => Boolean(template))
-}
-
-const normalizeMarkdownTemplateGroup = (value: unknown, fallbackGroup = '模板'): MarkdownTemplateGroup | null => {
-  if (!value || typeof value !== 'object') {
-    return null
-  }
-
-  const group = value as Record<string, unknown>
-  const label = typeof group.group === 'string' && group.group.trim() ? group.group.trim() : fallbackGroup
-  const templates = parseMarkdownTemplates(group.templates)
-
-  if (templates.length === 0) {
-    return null
-  }
-
-  return {
-    group: label,
-    templates
-  }
-}
-
-const parseMarkdownTemplateGroups = (source: unknown, fallbackGroup = '模板'): MarkdownTemplateGroup[] => {
-  if (!Array.isArray(source)) {
-    return []
-  }
-
-  const directTemplates = parseMarkdownTemplates(source)
-
-  if (directTemplates.length > 0) {
-    return [
-      {
-        group: fallbackGroup,
-        templates: directTemplates
-      }
-    ]
-  }
-
-  return source
-    .map((group) => normalizeMarkdownTemplateGroup(group, fallbackGroup))
-    .filter((group): group is MarkdownTemplateGroup => Boolean(group))
-}
 
 const customMarkdownTemplateGroups = computed(() => {
   const source = customMarkdownTemplatesSource.value.trim()
@@ -301,28 +204,6 @@ const insertMarkdownLinePrefix = async (prefix: string, placeholder: string, num
     lineStart,
     lineStart + inserted.length
   )
-}
-
-const isMarkdownToolbarMenu = (item: MarkdownToolbarItem): item is MarkdownToolbarMenu => (
-  'actions' in item
-)
-
-const closeToolbarMenu = (event: MouseEvent) => {
-  const target = event.currentTarget
-
-  if (!(target instanceof HTMLElement)) {
-    return
-  }
-
-  target.closest('details')?.removeAttribute('open')
-}
-
-const runMarkdownToolbarAction = async (action: MarkdownToolbarAction, event?: MouseEvent) => {
-  await action.run()
-
-  if (event) {
-    closeToolbarMenu(event)
-  }
 }
 
 const markdownToolbarGroups = computed((): Array<{ group: string, items: MarkdownToolbarItem[] }> => [
@@ -606,89 +487,11 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <div class="grid gap-1 border-b border-line bg-paper px-(--space-2) py-1" aria-label="Markdown 快捷栏">
-          <div class="flex min-h-10 flex-wrap items-stretch gap-1">
-            <div
-              v-for="group in markdownToolbarGroups"
-              :key="`about-markdown-toolbar-group-${group.group}`"
-              class="flex min-h-9 flex-wrap items-center gap-1 border-r border-line pr-1 last:border-r-0 last:pr-0"
-              :aria-label="group.group"
-            >
-              <template
-                v-for="item in group.items"
-                :key="`about-markdown-toolbar-item-${group.group}-${item.label}`"
-              >
-                <details
-                  v-if="isMarkdownToolbarMenu(item)"
-                  class="group/menu relative"
-                >
-                  <summary
-                    class="inline-flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-1 border border-line bg-paper px-2 text-[13px] font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-                    :title="item.label"
-                    :aria-label="item.label"
-                  >
-                    <Icon v-if="item.icon" :name="item.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                    <span>{{ item.label }}</span>
-                    <Icon name="lucide:chevron-down" mode="svg" class="h-3.5 w-3.5 transition-transform group-open/menu:rotate-180" aria-hidden="true" />
-                  </summary>
-                  <div class="absolute left-0 top-[calc(100%+4px)] z-30 grid min-w-32 gap-1 border border-line bg-paper p-1 shadow-[4px_4px_0_var(--color-line)]">
-                    <button
-                      v-for="action in item.actions"
-                      :key="`about-markdown-toolbar-menu-action-${group.group}-${item.label}-${action.label}`"
-                      type="button"
-                      class="inline-flex h-9 items-center gap-2 border border-transparent px-2 text-left text-[13px] font-bold text-ink transition-colors hover:border-line hover:bg-code-surface focus-visible:border-line focus-visible:bg-code-surface focus-visible:outline-none"
-                      :title="action.label"
-                      :aria-label="action.label"
-                      @click="runMarkdownToolbarAction(action, $event)"
-                    >
-                      <Icon v-if="action.icon" :name="action.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                      <span>{{ action.label }}</span>
-                    </button>
-                  </div>
-                </details>
-                <button
-                  v-else
-                  type="button"
-                  class="inline-grid h-9 min-w-9 place-items-center border border-line bg-paper px-2 text-sm font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
-                  :title="item.label"
-                  :aria-label="item.label"
-                  @click="item.run"
-                >
-                  <Icon v-if="item.icon" :name="item.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                  <span v-else>{{ item.label }}</span>
-                </button>
-              </template>
-            </div>
-            <details
-              v-for="(group, groupIndex) in markdownTemplateGroups"
-              :key="`about-markdown-template-group-${groupIndex}-${group.group}`"
-              class="group/menu relative flex min-h-9 flex-wrap items-center gap-1 border-r border-line pr-1 last:border-r-0 last:pr-0"
-              :aria-label="group.group"
-            >
-              <summary
-                class="inline-flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-1 border border-line bg-paper px-2 text-[13px] font-bold text-ink transition-colors hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-                :title="`模板：${group.group}`"
-                :aria-label="`模板：${group.group}`"
-              >
-                <Icon name="lucide:blocks" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                <span>{{ group.group }}</span>
-                <Icon name="lucide:chevron-down" mode="svg" class="h-3.5 w-3.5 transition-transform group-open/menu:rotate-180" aria-hidden="true" />
-              </summary>
-              <div class="absolute left-0 top-[calc(100%+4px)] z-30 grid min-w-40 gap-1 border border-line bg-paper p-1 shadow-[4px_4px_0_var(--color-line)]">
-                <button
-                  v-for="template in group.templates"
-                  :key="`about-markdown-template-${groupIndex}-${template.label}`"
-                  type="button"
-                  class="inline-flex h-9 items-center gap-2 border border-transparent px-2 text-left text-[13px] font-bold text-ink transition-colors hover:border-line hover:bg-code-surface focus-visible:border-line focus-visible:bg-code-surface focus-visible:outline-none"
-                  :title="`插入模板：${template.label}`"
-                  :aria-label="`插入模板：${template.label}`"
-                  @click="insertMarkdownTemplate(template); closeToolbarMenu($event)"
-                >
-                  <Icon v-if="template.icon" :name="template.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                  <span>{{ template.label }}</span>
-                </button>
-              </div>
-            </details>
-          </div>
+          <AdminMarkdownToolbar
+            :groups="markdownToolbarGroups"
+            :template-groups="markdownTemplateGroups"
+            @insert-template="insertMarkdownTemplate"
+          />
         </div>
         <textarea
           ref="markdownTextarea"

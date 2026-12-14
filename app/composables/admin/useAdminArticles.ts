@@ -93,6 +93,13 @@ export const useAdminArticles = ({
   }
   const draftScheduledAt = ref(toDatetimeLocalValue(managedArticles.value[0]?.scheduledAt))
   const draftLocked = ref(managedArticles.value[0]?.locked ?? false)
+  const draftPassword = ref('')
+  const removePassword = ref(false)
+  const resetPassword = () => {
+    draftPassword.value = ''
+    removePassword.value = false
+  }
+  watch(draftLocked, resetPassword, { flush: 'sync' })
   const draftPinned = ref(managedArticles.value[0]?.pinned ?? false)
   const draftMarkdown = ref(managedArticles.value[0]?.markdown || '# 新的文章标题\n\n从这里开始写 Markdown。')
   const generatedDescription = ref('')
@@ -412,7 +419,7 @@ export const useAdminArticles = ({
         '搜索索引入口',
         willEnterPublicCollection,
         draftLocked.value
-          ? '保存后会进入公开文章列表。锁定状态下正文不可读取，页面不会进入 sitemap。'
+          ? '文章列表会显示标题和摘要。凭密码可阅读正文，未设置密码时禁止访问。'
           : '保存后会进入公开文章集合，并可被 sitemap 收录。',
         '只有已发布文章，或到达定时时间的定时文章，才会进入公开文章集合与 sitemap。',
         'error'
@@ -433,6 +440,7 @@ export const useAdminArticles = ({
   const warningPublishChecks = computed(() => publishChecks.value.filter((check) => check.severity === 'warning'))
 
   const selectArticle = (article: ManagedArticle) => {
+    resetPassword()
     selectedArticleId.value = article.id
     draftSlug.value = article.slug
     draftTitle.value = article.title
@@ -448,6 +456,7 @@ export const useAdminArticles = ({
   }
 
   const createArticle = () => {
+    resetPassword()
     selectedArticleId.value = 'new'
     draftSlug.value = getUniqueArticleSlug('new-article')
     draftTitle.value = '新的文章标题'
@@ -536,6 +545,11 @@ export const useAdminArticles = ({
 
   const saveDraft = async () => {
     const { current, body } = buildDraftPayload()
+    const password = removePassword.value ? null : draftPassword.value || undefined
+    if (password && !password.trim()) {
+      setAdminNotice('阅读密码不能只包含空格。')
+      return
+    }
     const validatesPublishChecks = body.workflowStatus === 'published' || body.workflowStatus === 'scheduled'
 
     if (validatesPublishChecks && blockingPublishChecks.value.length > 0) {
@@ -561,10 +575,11 @@ export const useAdminArticles = ({
     try {
       const article = await adminFetch<ManagedArticle>('/api/admin/articles', {
         method: 'POST',
-        body
+        body: { ...body, password: body.locked ? password : undefined }
       })
 
       replaceArticle(article, current?.id)
+      resetPassword()
       selectedArticleId.value = article.id
       draftSlug.value = article.slug
       draftWorkflowStatus.value = getArticleWorkflowStatus(article)
@@ -578,7 +593,7 @@ export const useAdminArticles = ({
     }
   }
 
-  const toggleArticleLock = async (article: ManagedArticle) => {
+  const toggleArticleLock = async (article: ManagedArticle, password?: string) => {
     saving.value = true
 
     try {
@@ -586,7 +601,8 @@ export const useAdminArticles = ({
         method: 'POST',
         body: {
           ...article,
-          locked: !article.locked
+          locked: !article.locked,
+          password
         }
       })
 
@@ -596,7 +612,9 @@ export const useAdminArticles = ({
         draftLocked.value = updated.locked
       }
 
-      setAdminNotice(updated.locked ? '文章已上锁。' : '文章已解锁。')
+      setAdminNotice(updated.locked
+        ? (updated.passwordId ? '文章已设置阅读密码。' : '文章已上锁，访客无法阅读。')
+        : '文章已解锁。')
     } catch {
       setAdminNotice('文章锁定状态更新失败。')
     } finally {
@@ -790,7 +808,9 @@ export const useAdminArticles = ({
   }
 
   const selectArticleAutosave = (autosave: ManagedArticleAutosave) => {
-    selectedArticleId.value = managedArticles.value.find((article) => article.slug === autosave.slug)?.id || 'new'
+    resetPassword()
+    const current = managedArticles.value.find((article) => article.slug === autosave.slug)
+    selectedArticleId.value = current?.id || 'new'
     draftSlug.value = autosave.slug
     draftTitle.value = autosave.title
     draftDescription.value = autosave.description
@@ -799,7 +819,7 @@ export const useAdminArticles = ({
     draftDate.value = autosave.date
     draftScheduledAt.value = toDatetimeLocalValue(autosave.scheduledAt)
     draftWorkflowStatus.value = getArticleWorkflowStatus(autosave)
-    draftLocked.value = autosave.locked
+    draftLocked.value = current?.locked || autosave.locked
     draftPinned.value = autosave.pinned
     draftMarkdown.value = autosave.markdown
     autosaveStatus.value = '已载入自动保存，保存后写入 Markdown'
@@ -980,6 +1000,8 @@ export const useAdminArticles = ({
     draftDate,
     draftScheduledAt,
     draftLocked,
+    draftPassword,
+    removePassword,
     draftPinned,
     draftWorkflowStatus,
     draftMarkdown,

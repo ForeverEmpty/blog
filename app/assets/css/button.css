@@ -1,0 +1,129 @@
+@layer components {
+  .app-button {
+    --app-button-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: var(--app-button-height);
+    padding-inline: var(--space-2);
+    border: 1px solid var(--button-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--button-surface);
+    color: var(--button-text);
+    cursor: pointer;
+    font-size: .875rem;
+    font-weight: 700;
+    letter-spacing: normal;
+    transition: box-shadow .2s, scale .2s;
+  }
+
+  .app-button[data-variant="text"],
+  .app-button[data-variant="icon"],
+  .app-button[data-variant="control"] {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  .app-button[data-variant="text"] {
+    font-size: .9375rem;
+  }
+
+  .app-button[data-variant="icon"] {
+    width: var(--app-button-height);
+    flex-shrink: 0;
+    border-radius: 0;
+    color: var(--muted);
+  }
+
+  .app-button[data-variant="control"] {
+    --app-button-height: 2.25rem;
+    min-width: 2.5rem;
+    border-radius: 4px;
+  }
+
+  .app-button[data-variant="tile"] {
+    display: grid;
+    min-height: 7rem;
+    align-content: center;
+    justify-items: center;
+    border-radius: 0;
+    padding: var(--space-2);
+    text-align: center;
+  }
+
+  .app-button[data-variant="solid"],
+  .app-button[data-active] {
+    border-color: var(--button-hover);
+    background-color: var(--button-hover);
+    color: var(--button-hover-text);
+  }
+
+  .app-button[data-size="xs"] {
+    --app-button-height: 2rem;
+    padding-inline: var(--space-1);
+    font-size: .75rem;
+  }
+
+  .app-button[data-size="sm"] {
+    --app-button-height: 2.25rem;
+    padding-inline: var(--space-1);
+    font-size: .8125rem;
+  }
+
+  .app-button[data-size="lg"] {
+    --app-button-height: 3rem;
+    padding-inline: var(--space-3);
+    font-size: 1rem;
+  }
+
+  .app-button[data-variant="icon"] {
+    padding-inline: 0;
+  }
+
+  .app-button[data-variant="control"] {
+    padding-inline: .5rem;
+  }
+
+  .app-button:is(:disabled, [aria-disabled="true"]) {
+    pointer-events: none;
+    opacity: .5;
+  }
+
+  .app-button[data-active]:disabled {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-button { transition: none; }
+  }
+}
+
+.app-button:focus-visible {
+  outline: 2px solid var(--button-ring);
+  outline-offset: 2px;
+}
+
+.app-button:not([data-variant="control"]):not(:disabled):not([aria-disabled="true"]):focus-visible {
+  border-color: var(--button-hover);
+  background-color: var(--button-hover);
+  color: var(--button-hover-text);
+}
+
+@media (hover: hover) {
+  .app-button:not([data-variant="control"]):not(:disabled):not([aria-disabled="true"]):hover {
+    border-color: var(--button-hover);
+    background-color: var(--button-hover);
+    color: var(--button-hover-text);
+  }
+}
+
+.app-button:not([data-variant="control"]):not(:disabled):not([aria-disabled="true"]):active {
+  border-color: var(--button-active);
+  background-color: var(--button-active);
+  color: var(--button-active-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-button:not(:disabled):not([aria-disabled="true"]):active { scale: .98; }
+}

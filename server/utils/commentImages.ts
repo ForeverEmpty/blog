@@ -5,6 +5,7 @@ import type { H3Event } from 'h3'
 import sharp from 'sharp'
 import { commentImageFormats, maxCommentImageBytes, maxCommentImageMiB } from '~~/shared/utils/commentLimits'
 import { writeAtomicFile } from './atomicFile'
+import { readLimitedRequestBody } from './limitedRequestBody'
 
 export const commentImageDirectory = '.data/comment-images'
 export const isCommentImageName = (name: string) => /^[a-f0-9]{32}\.webp$/.test(name)
@@ -51,19 +52,9 @@ export const readCommentImageUpload = async (event: H3Event) => {
   if (Number(getRequestHeader(event, 'content-length')) > maxCommentImageBytes) throw imageTooLarge()
   countUpload(event)
 
-  const request = event.node.req
-  const chunks: Buffer[] = []
-  let bytes = 0
-  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-    bytes += chunk.length
-    if (bytes > maxCommentImageBytes) {
-      request.resume()
-      throw imageTooLarge()
-    }
-    chunks.push(chunk)
-  }
-  if (!bytes) throw uploadError(400, '图片文件为空。')
-  return Buffer.concat(chunks, bytes)
+  const bytes = await readLimitedRequestBody(event, maxCommentImageBytes, imageTooLarge)
+  if (!bytes.length) throw uploadError(400, '图片文件为空。')
+  return bytes
 }
 
 const getRasterFormat = (bytes: Buffer) => {

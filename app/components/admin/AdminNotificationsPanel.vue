@@ -181,26 +181,26 @@ const patchEventSetting = (
       </p>
 
       <div class="grid grid-cols-2 border border-line max-w-120 max-[640px]:max-w-none" role="tablist" aria-label="通知类型">
-        <button
-          type="button"
-          class="min-h-12 border-r border-line px-(--space-2) text-left text-sm font-bold transition-colors duration-200 focus-visible:outline-none"
-          :class="activeNotificationScope === 'site' ? 'bg-ink text-paper' : 'bg-paper text-muted hover:bg-code-surface hover:text-ink'"
+        <AppButton
+          variant="text"
+          class="min-h-12 justify-start rounded-none border-0 border-r border-r-line text-left text-sm"
+          :active="activeNotificationScope === 'site'"
           role="tab"
           :aria-selected="activeNotificationScope === 'site'"
           @click="activeNotificationScope = 'site'"
         >
           前台通知
-        </button>
-        <button
-          type="button"
-          class="min-h-12 px-(--space-2) text-left text-sm font-bold transition-colors duration-200 focus-visible:outline-none"
-          :class="activeNotificationScope === 'admin' ? 'bg-ink text-paper' : 'bg-paper text-muted hover:bg-code-surface hover:text-ink'"
+        </AppButton>
+        <AppButton
+          variant="text"
+          class="min-h-12 justify-start rounded-none border-0 text-left text-sm"
+          :active="activeNotificationScope === 'admin'"
           role="tab"
           :aria-selected="activeNotificationScope === 'admin'"
           @click="activeNotificationScope = 'admin'"
         >
           后台通知
-        </button>
+        </AppButton>
       </div>
     </div>
 

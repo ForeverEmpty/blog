@@ -73,27 +73,28 @@ const clearValue = () => {
         class="inline-flex max-w-full items-center gap-1 border border-line bg-code-surface px-2 py-1 text-[13px] leading-none text-ink"
       >
         <span class="truncate">{{ modelValue }}</span>
-        <button
-          type="button"
-          class="grid h-5 w-5 place-items-center text-muted transition-colors duration-200 hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+        <AppButton
+          variant="icon"
+          size="xs"
+          class="min-h-5 w-5"
           :aria-label="props.clearLabel"
           @click="clearValue"
         >
           <Icon name="lucide:x" mode="svg" class="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </AppButton>
       </span>
       <span v-else class="text-[13px] text-muted">{{ props.emptyText }}</span>
     </div>
     <div v-if="visibleSuggestions.length > 0" class="flex flex-wrap gap-(--space-1)">
-      <button
+      <AppButton
         v-for="category in visibleSuggestions"
         :key="`category-suggestion-${category}`"
-        type="button"
-        class="border border-line bg-paper px-2 py-1 text-[12px] font-bold text-muted transition-colors duration-200 hover:border-ink hover:text-ink focus-visible:border-ink focus-visible:text-ink focus-visible:outline-none"
+        size="xs"
+        class="rounded-none"
         @click="selectSuggestion(category)"
       >
         {{ category }}
-      </button>
+      </AppButton>
     </div>
   </section>
 </template>

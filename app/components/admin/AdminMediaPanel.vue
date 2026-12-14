@@ -557,24 +557,24 @@ watch(
           <section class="dialog-panel grid w-full max-w-[min(1120px,94vw)] gap-(--space-2) border border-line bg-paper text-ink">
             <header class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-(--space-2) border-b border-line p-(--space-2)">
               <div class="flex gap-1">
-                <button
-                  type="button"
-                  class="grid h-10 w-10 place-items-center border border-line bg-paper text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                <AppButton
+                  variant="icon"
+                  class="min-h-10 w-10 border-line bg-paper text-ink"
                   :disabled="!hasPreviousPreviewAsset"
                   aria-label="上一项媒体"
                   @click="showPreviousPreviewAsset"
                 >
                   <Icon name="lucide:chevron-left" mode="svg" class="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  class="grid h-10 w-10 place-items-center border border-line bg-paper text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                </AppButton>
+                <AppButton
+                  variant="icon"
+                  class="min-h-10 w-10 border-line bg-paper text-ink"
                   :disabled="!hasNextPreviewAsset"
                   aria-label="下一项媒体"
                   @click="showNextPreviewAsset"
                 >
                   <Icon name="lucide:chevron-right" mode="svg" class="h-5 w-5" aria-hidden="true" />
-                </button>
+                </AppButton>
               </div>
               <div class="grid min-w-0 gap-1">
                 <h3 class="m-0 break-all text-base font-bold">
@@ -584,14 +584,14 @@ watch(
                 {{ getTypeLabel(previewAsset.type) }} / {{ formatSize(previewAsset.size) }} / {{ previewAsset.mime }} / {{ formatTime(previewAsset.updatedAt) }}
               </p>
               </div>
-              <button
-                type="button"
-                class="grid h-10 w-10 place-items-center border border-line bg-paper text-ink transition-colors duration-200 hover:bg-ink hover:text-paper focus-visible:bg-ink focus-visible:text-paper focus-visible:outline-none"
+              <AppButton
+                variant="icon"
+                class="min-h-10 w-10 border-line bg-paper text-ink"
                 aria-label="关闭预览"
                 @click="closePreview"
               >
                 <Icon name="lucide:x" mode="svg" class="h-5 w-5" aria-hidden="true" />
-              </button>
+              </AppButton>
             </header>
 
             <div class="grid max-h-[72vh] min-h-60 place-items-center overflow-auto bg-code-surface p-(--space-2)">

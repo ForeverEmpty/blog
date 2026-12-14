@@ -117,25 +117,25 @@ const copyLabel = computed(() => ({
         aria-label="代码文件"
         class="flex min-w-0 overflow-x-auto"
       >
-        <button
+        <AppButton
           v-for="(file, index) in files"
           :key="file.label"
-          type="button"
+          variant="text"
+          size="lg"
           role="tab"
+          :active="selectedIndex === index"
           :aria-selected="selectedIndex === index"
-          class="min-h-12 max-w-52 shrink-0 truncate border-r border-line px-(--space-2) font-mono text-[13px] font-bold tracking-normal transition-colors duration-200 focus-visible:outline-none"
-          :class="selectedIndex === index
-            ? 'bg-ink text-paper!'
-            : 'bg-transparent text-muted! hover:bg-code-surface hover:text-code-text! focus-visible:bg-code-surface focus-visible:text-code-text!'"
+          class="max-w-52 shrink-0 rounded-none border-y-0 border-l-0 border-r border-r-line px-(--space-2) font-mono text-[13px]"
           @click="setActiveFile(index)"
         >
-          {{ file.label }}
-        </button>
+          <span class="truncate">{{ file.label }}</span>
+        </AppButton>
       </div>
 
-      <button
-        type="button"
-        class="grid min-h-12 w-12 place-items-center border-l border-line bg-transparent text-muted! transition-colors duration-200 hover:bg-code-surface hover:text-code-text! focus-visible:bg-code-surface focus-visible:text-code-text! focus-visible:outline-none"
+      <AppButton
+        variant="icon"
+        size="lg"
+        class="rounded-none border-y-0 border-r-0 border-l border-l-line"
         :aria-label="copyLabel"
         @click="copyActiveCode"
       >
@@ -144,7 +144,7 @@ const copyLabel = computed(() => ({
           mode="svg"
           class="h-4 w-4 pointer-events-none"
         />
-      </button>
+      </AppButton>
     </figcaption>
 
     <RenderCodeFile

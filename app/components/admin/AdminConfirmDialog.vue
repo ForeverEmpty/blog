@@ -76,6 +76,7 @@ watch(
             </div>
           </div>
 
+          <slot />
           <div class="flex flex-wrap justify-end gap-(--space-1) border-t border-line pt-(--space-2)">
             <AppButton variant="outline" @click="emit('cancel')">
               {{ props.cancelLabel }}

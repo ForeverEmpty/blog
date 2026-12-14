@@ -11,14 +11,19 @@ const articlePath = computed(() => `/blog/${slug.value}`);
 const articleDataKey = computed(() => `blog-article-detail:${articlePath.value}`);
 const articleViewsDataKey = computed(() => `blog-article-views:${slug.value}`);
 
-const { data: article, pending: articlePending, error: articleError } = await useAsyncData(
+const requestFetch = useRequestFetch();
+const { data: article, pending: articlePending, error: articleError, refresh: refreshArticle } = await useAsyncData(
   articleDataKey,
-  () => $fetch<PublicArticleDetail>(`/api/blog/${encodeURIComponent(slug.value)}`),
+  () => requestFetch<PublicArticleDetail>(`/api/blog/${encodeURIComponent(slug.value)}`),
   {
     default: () => null,
-    watch: [articlePath],
+    getCachedData: (key, app) => app.isHydrating ? app.payload.data[key] : undefined,
   },
 );
+if (import.meta.server) {
+  if (article.value?.locked) useResponseHeader("Cache-Control").value = "private, no-store";
+  if (articleError.value?.statusCode === 404) setResponseStatus(404);
+}
 const { data: articleSiblings } = useLazyAsyncData("blog-siblings", () =>
   $fetch<PublicArticleListItem[]>("/api/blog"),
   {
@@ -27,7 +32,7 @@ const { data: articleSiblings } = useLazyAsyncData("blog-siblings", () =>
   },
 );
 
-const hasArticle = computed(() => Boolean(article.value && isPublicArticle(article.value)));
+const hasArticle = computed(() => Boolean(article.value && article.value.slug === slug.value && isPublicArticle(article.value)));
 const visibleArticle = computed(() => (hasArticle.value && article.value ? article.value : null));
 const articleEmptyDescription = computed(() => (
   articleError.value
@@ -35,10 +40,12 @@ const articleEmptyDescription = computed(() => (
     : "这篇文章可能尚未发布、已移除，或当前地址输入有误。"
 ));
 
+const isArticleLocked = computed(() => article.value?.passwordRequired === true);
+const canRead = computed(() => hasArticle.value && !isArticleLocked.value);
 const { data: articleViewStats } = useLazyAsyncData(
   articleViewsDataKey,
   () => (
-    hasArticle.value
+    canRead.value
       ? $fetch<{ slug: string; views: number }>(`/api/blog/${encodeURIComponent(slug.value)}/views`)
       : Promise.resolve({
           slug: slug.value,
@@ -51,11 +58,10 @@ const { data: articleViewStats } = useLazyAsyncData(
       views: Number(article.value?.views) || 0,
     }),
     server: false,
-    watch: [slug, hasArticle],
+    watch: [slug, canRead],
   },
 );
 
-const isArticleLocked = computed(() => article.value?.locked === true);
 const articleViews = ref(articleViewStats.value.views);
 const articleSiblingsSorted = computed(() => sortArticles(articleSiblings.value).filter(isPublicArticle));
 const articleTocLinks = useContentTocLinks(() => (hasArticle.value ? article.value : null));
@@ -138,7 +144,7 @@ const copyArticleMarkdown = async () => {
   }
 };
 const recordCurrentArticleView = async () => {
-  if (!import.meta.client || !hasArticle.value) {
+  if (!import.meta.client || !canRead.value) {
     return;
   }
 
@@ -321,7 +327,7 @@ if (hasArticle.value && article.value) {
     description: article.value.description,
     path: article.value.path,
     type: "article",
-    noindex: isArticleLocked.value,
+    noindex: article.value.locked,
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "BlogPosting",
@@ -372,7 +378,7 @@ onMounted(() => {
 });
 
 watch(
-  () => article.value?.path,
+  () => isArticleLocked.value ? undefined : article.value?.path,
   () => {
     void recordCurrentArticleView();
   },
@@ -507,29 +513,29 @@ onBeforeUnmount(() => {
         <div class="article-inner grid max-w-300 gap-(--space-8)">
           <header class="grid gap-(--space-3)">
             <div class="article-side-actions flex flex-wrap items-center gap-(--space-1)">
-              <NuxtLink
-                class="inline-flex min-h-11 w-fit items-center rounded-token px-(--space-2) text-sm font-bold tracking-normal text-muted! transition-colors duration-200 hover:bg-ink hover:text-paper! focus-visible:bg-ink focus-visible:text-paper! focus-visible:outline-none"
+              <AppLinkButton
+                variant="text"
+                class="w-fit text-sm"
                 href="/blog"
               >
                 < 返回文章目录
-              </NuxtLink>
-              <button
+              </AppLinkButton>
+              <AppButton
                 v-if="!isArticleLocked"
-                type="button"
-                class="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-token border border-line bg-transparent px-(--space-2) text-sm font-bold tracking-normal text-muted! transition-[background-color,border-color,color,opacity] duration-200 hover:border-ink hover:bg-ink hover:text-paper! focus-visible:border-ink focus-visible:bg-ink focus-visible:text-paper! focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
+                class="w-fit"
                 :aria-label="copyMarkdownLabel"
-                :disabled="copyingMarkdown"
+                :loading="copyingMarkdown"
                 @click="copyArticleMarkdown"
               >
                 <Icon
-                  :name="copyingMarkdown ? 'lucide:loader-circle' : copyMarkdownIcon"
+                  v-if="!copyingMarkdown"
+                  :name="copyMarkdownIcon"
                   mode="svg"
                   class="h-4 w-4"
-                  :class="copyingMarkdown ? 'animate-spin' : ''"
                   aria-hidden="true"
                 />
                 {{ copyMarkdownLabel }}
-              </button>
+              </AppButton>
             </div>
             <h1
               id="article-title"
@@ -541,21 +547,7 @@ onBeforeUnmount(() => {
             <p class="m-0 max-w-190 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
               {{ visibleArticle.description }}
             </p>
-            <div
-              v-if="isArticleLocked"
-              class="grid max-w-190 grid-cols-[auto_minmax(0,1fr)] gap-(--space-2) border border-line bg-code-surface p-(--space-3) text-ink"
-              role="status"
-            >
-              <Icon name="lucide:lock" mode="svg" class="mt-1 h-6 w-6" aria-hidden="true" />
-              <div class="grid gap-1">
-                <p class="m-0 text-sm font-bold uppercase tracking-normal text-muted">
-                  Locked Article
-                </p>
-                <p class="m-0 text-[22px] leading-[1.5] text-ink text-pretty max-[520px]:text-lg">
-                  该文章已被锁定，暂不展示正文内容。
-                </p>
-              </div>
-            </div>
+            <ArticleUnlockForm v-if="isArticleLocked" :key="slug" :slug="slug" @unlocked="refreshArticle()" />
           </header>
 
           <template v-if="!isArticleLocked">
