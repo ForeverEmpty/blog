@@ -480,12 +480,10 @@ html.reader-mode [id] {
   transform: translateX(-50%);
 }
 
-[data-content-id] table {
-  display: table;
-  table-layout: fixed;
-  overflow: hidden;
-  width: 100%;
-  border-collapse: separate !important;
+.article-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
   border-spacing: 0;
   border: 0;
   border-top: 2px solid var(--ink);
@@ -494,23 +492,15 @@ html.reader-mode [id] {
   background: var(--paper);
 }
 
-[data-content-id] th {
-  background: transparent;
-}
-
-[data-content-id] :where(th, td) {
-  border: 0 !important;
-  padding: .85rem 1rem !important;
-  overflow-wrap: anywhere;
+.article-table :where(th, td) {
+  padding: .85rem 1rem;
+  white-space: nowrap;
   vertical-align: top;
 }
 
-[data-content-id] :where(th, td):not(:last-child) {
-  border-right: 0 !important;
-}
-
-[data-content-id] th {
-  border-bottom: 1.5px solid var(--ink) !important;
+.article-table th {
+  border-bottom: 1.5px solid var(--ink);
+  text-align: start;
   color: var(--ink);
   font-size: .82em;
   font-weight: 700;
@@ -518,19 +508,19 @@ html.reader-mode [id] {
   text-transform: uppercase;
 }
 
-[data-content-id] td {
+.article-table td {
   color: var(--muted);
 }
 
-[data-content-id] tbody tr + tr > td {
-  border-top: 1px solid color-mix(in oklch, var(--line), transparent 20%) !important;
+.article-table tbody tr + tr > td {
+  border-top: 1px solid color-mix(in oklch, var(--line), transparent 20%);
 }
 
-[data-content-id] tbody tr {
+.article-table tbody tr {
   transition: background-color 160ms ease;
 }
 
-[data-content-id] tbody tr:hover {
+.article-table tbody tr:hover {
   background: color-mix(in oklch, var(--paper), var(--ink) 3%);
 }
 
