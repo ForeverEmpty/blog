@@ -133,7 +133,7 @@ const openResult = (item: SiteSearchResult | undefined) => {
     return
   }
 
-  window.location.href = href
+  void navigateTo(href)
 }
 
 const selectNextResult = () => {
@@ -261,15 +261,17 @@ watch(
               </p>
 
               <div class="grid min-w-0 gap-1">
-                <a
+                <NuxtLink
                   class="truncate font-display text-[28px] leading-none focus-visible:outline-none max-[640px]:text-[24px]"
-                  :href="resultHref(item)"
+                  :to="resultHref(item)"
+                  :external="item.type === 'project'"
+                  :prefetch="false"
                   :target="item.type === 'project' ? '_blank' : undefined"
                   :rel="item.type === 'project' ? 'noreferrer' : undefined"
                   @click.stop="closeSearch"
                 >
                   <AppSearchHighlight :text="resultTitle(item)" :terms="highlightTerms" />
-                </a>
+                </NuxtLink>
                 <p class="m-0 line-clamp-2 text-base leading-[1.55] text-(color:--search-meta)">
                   <AppSearchHighlight :text="item.description" :terms="highlightTerms" />
                 </p>

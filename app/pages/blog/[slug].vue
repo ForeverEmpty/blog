@@ -3,6 +3,8 @@ import ArticleReadingControls from "~/components/ArticleReadingControls.vue";
 import { writeClipboardText } from "~/utils/clipboard";
 import type { PublicArticleDetail, PublicArticleListItem } from "~~/server/utils/publicArticles";
 
+definePageMeta({ middleware: "article-access" });
+
 const appConfig = useAppConfig();
 const route = useRoute();
 const { isReadingMode, setReadingMode } = useReadingMode();
@@ -12,9 +14,14 @@ const articleDataKey = computed(() => `blog-article-detail:${articlePath.value}`
 const articleViewsDataKey = computed(() => `blog-article-views:${slug.value}`);
 
 const requestFetch = useRequestFetch();
-const { data: article, pending: articlePending, error: articleError, refresh: refreshArticle } = await useAsyncData(
+const { data: article, pending: articlePending, error: articleError } = await useAsyncData(
   articleDataKey,
-  () => requestFetch<PublicArticleDetail>(`/api/blog/${encodeURIComponent(slug.value)}`),
+  async () => {
+    if (route.meta.articleError) throw route.meta.articleError;
+    const detail = route.meta.articleDetail as PublicArticleDetail | undefined;
+    if (detail?.slug === slug.value) return detail;
+    return requestFetch<PublicArticleDetail>(`/api/blog/${encodeURIComponent(slug.value)}`);
+  },
   {
     default: () => null,
     getCachedData: (key, app) => app.isHydrating ? app.payload.data[key] : undefined,
@@ -32,7 +39,7 @@ const { data: articleSiblings } = useLazyAsyncData("blog-siblings", () =>
   },
 );
 
-const hasArticle = computed(() => Boolean(article.value && article.value.slug === slug.value && isPublicArticle(article.value)));
+const hasArticle = computed(() => Boolean(article.value && !article.value.passwordRequired && article.value.slug === slug.value && isPublicArticle(article.value)));
 const visibleArticle = computed(() => (hasArticle.value && article.value ? article.value : null));
 const articleEmptyDescription = computed(() => (
   articleError.value
@@ -40,12 +47,10 @@ const articleEmptyDescription = computed(() => (
     : "这篇文章可能尚未发布、已移除，或当前地址输入有误。"
 ));
 
-const isArticleLocked = computed(() => article.value?.passwordRequired === true);
-const canRead = computed(() => hasArticle.value && !isArticleLocked.value);
 const { data: articleViewStats } = useLazyAsyncData(
   articleViewsDataKey,
   () => (
-    canRead.value
+    hasArticle.value
       ? $fetch<{ slug: string; views: number }>(`/api/blog/${encodeURIComponent(slug.value)}/views`)
       : Promise.resolve({
           slug: slug.value,
@@ -58,16 +63,13 @@ const { data: articleViewStats } = useLazyAsyncData(
       views: Number(article.value?.views) || 0,
     }),
     server: false,
-    watch: [slug, canRead],
+    watch: [slug, hasArticle],
   },
 );
 
 const articleViews = ref(articleViewStats.value.views);
 const articleSiblingsSorted = computed(() => sortArticles(articleSiblings.value).filter(isPublicArticle));
-const articleTocLinks = useContentTocLinks(() => (hasArticle.value ? article.value : null));
-const tocLinks = computed(() => (
-  isArticleLocked.value ? [] : articleTocLinks.value
-));
+const tocLinks = useContentTocLinks(() => visibleArticle.value);
 const readingStats = useContentReadingStats(() => (hasArticle.value ? article.value : null));
 const currentArticleIndex = computed(() => (
   article.value
@@ -144,7 +146,7 @@ const copyArticleMarkdown = async () => {
   }
 };
 const recordCurrentArticleView = async () => {
-  if (!import.meta.client || !canRead.value) {
+  if (!import.meta.client || !hasArticle.value) {
     return;
   }
 
@@ -378,7 +380,7 @@ onMounted(() => {
 });
 
 watch(
-  () => isArticleLocked.value ? undefined : article.value?.path,
+  () => visibleArticle.value?.path,
   () => {
     void recordCurrentArticleView();
   },
@@ -521,7 +523,6 @@ onBeforeUnmount(() => {
                 < 返回文章目录
               </AppLinkButton>
               <AppButton
-                v-if="!isArticleLocked"
                 class="w-fit"
                 :aria-label="copyMarkdownLabel"
                 :loading="copyingMarkdown"
@@ -547,18 +548,15 @@ onBeforeUnmount(() => {
             <p class="m-0 max-w-190 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
               {{ visibleArticle.description }}
             </p>
-            <ArticleUnlockForm v-if="isArticleLocked" :key="slug" :slug="slug" @unlocked="refreshArticle()" />
           </header>
 
-          <template v-if="!isArticleLocked">
-            <ClientOnly v-if="article?.aiSummaryEnabled">
-              <ArticleAiSummary :key="slug" class="article-ai-summary" :slug="slug" />
-            </ClientOnly>
+          <ClientOnly v-if="article?.aiSummaryEnabled">
+            <ArticleAiSummary :key="slug" class="article-ai-summary" :slug="slug" />
+          </ClientOnly>
 
-            <ContentBody :value="articleRenderValue" />
+          <ContentBody :value="articleRenderValue" />
 
-            <ArticleComments class="article-comments" :slug="slug" />
-          </template>
+          <ArticleComments class="article-comments" :slug="slug" />
 
           <nav
             class="article-adjacent-nav grid max-w-190 grid-cols-2 border-y border-line"
@@ -652,7 +650,6 @@ onBeforeUnmount(() => {
       </div>
 
       <ContentTableOfContents
-        v-if="!isArticleLocked"
         class="article-toc mr-[clamp(var(--space-3),5vw,var(--space-8))] py-(--space-8) max-[1000px]:col-start-2 max-[1000px]:mr-0 max-[1000px]:px-[clamp(var(--space-3),6vw,var(--space-12))] max-[1000px]:pt-0 max-[760px]:col-start-auto max-[760px]:px-(--space-2)"
         :links="tocLinks"
         label="文章目录"

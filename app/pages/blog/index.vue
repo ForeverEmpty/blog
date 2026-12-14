@@ -40,6 +40,21 @@ const { data: articles } = await useAsyncData(() => `blog-list:${articleListPath
 );
 
 const publicArticles = computed(() => sortArticles(articles.value).filter(isPublicArticle));
+const unlockTarget = useArticleUnlock();
+onMounted(async () => {
+  const path = route.query.unlock;
+  if (typeof path !== "string" || !/^\/blog\/[a-z0-9-]+\/?(?:[?#]|$)/i.test(path)) return;
+
+  const destination = router.resolve(path);
+  const article = publicArticles.value.find(item => item.slug === destination.params.slug);
+  const query = { ...route.query };
+  delete query.unlock;
+  const targetPath = destination.fullPath + (destination.hash ? "" : route.hash);
+  await router.replace({ path: "/blog", query });
+  if (article?.locked && router.currentRoute.value.path === "/blog") {
+    unlockTarget.value = { slug: article.slug, title: article.title, path: targetPath };
+  }
+});
 const filterOptions = (label: string, values: string[]) => [
   { value: "", label },
   ...toSelectOptions([...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"))),

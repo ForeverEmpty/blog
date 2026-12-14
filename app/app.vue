@@ -1,5 +1,8 @@
 <script setup lang="ts">
 const appConfig = useAppConfig();
+const unlockTarget = useArticleUnlock();
+const route = useRoute();
+watch(() => route.fullPath, () => { unlockTarget.value = null; });
 
 useHead({
   htmlAttrs: {
@@ -40,4 +43,12 @@ useHead({
       }"
     />
   </NuxtLayout>
+  <ArticleUnlockForm
+    v-if="unlockTarget"
+    :key="unlockTarget.path"
+    :slug="unlockTarget.slug"
+    :title="unlockTarget.title"
+    :path="unlockTarget.path"
+    @close="unlockTarget = null"
+  />
 </template>
