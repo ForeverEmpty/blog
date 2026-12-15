@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import {
@@ -194,6 +194,16 @@ const readMediaUsageContexts = async () => {
         article.markdown
       ].join('\n')
     })
+    if (article.coverUrl) {
+      contexts.push({
+        type: 'article',
+        title: article.title,
+        location: `文章 / ${article.slug}`,
+        field: '封面',
+        href: `/blog/${article.slug}`,
+        text: article.coverUrl
+      })
+    }
   }
 
   if (about) {
@@ -334,6 +344,21 @@ const mediaFilePath = (name: string) => {
   return filePath
 }
 
+export const findUploadedImage = async (name: string) => {
+  const type = allowedMimeByExt[extname(name).toLowerCase()]
+  if (!type?.startsWith('image/')) return
+
+  const path = mediaFilePath(name)
+  const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if (!info?.isFile()) return
+  return {
+    path,
+    meta: { type, size: info.size, mtime: info.mtime, etag: `W/"${info.size}-${info.mtimeMs}"` }
+  }
+}
+
 const toAsset = async (name: string, usageContexts?: AdminMediaUsageContext[]): Promise<AdminMediaAsset> => {
   const ext = extname(name).toLowerCase()
   const mime = allowedMimeByExt[ext] || 'application/octet-stream'
@@ -360,14 +385,20 @@ const toAsset = async (name: string, usageContexts?: AdminMediaUsageContext[]): 
   }
 }
 
-export const readMediaAssets = async () => {
+export const readMediaAssets = async ({ type, includeUsage = true }: {
+  type?: AdminMediaAsset['type']
+  includeUsage?: boolean
+} = {}) => {
   await ensureMediaDir()
 
   const filenames = await readdir(mediaDir())
-  const usageContexts = await readMediaUsageContexts()
+  const usageContexts = includeUsage ? await readMediaUsageContexts() : []
   const assets = await Promise.all(
     filenames
-      .filter((filename) => allowedMimeByExt[extname(filename).toLowerCase()])
+      .filter((filename) => {
+        const mime = allowedMimeByExt[extname(filename).toLowerCase()]
+        return mime && (!type || getMediaType(mime) === type)
+      })
       .map((filename) => toAsset(filename, usageContexts))
   )
 

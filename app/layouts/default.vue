@@ -19,7 +19,6 @@ const appConfig = useAppConfig()
 const { isActiveNavigation } = useActiveNavigation()
 const { isReadingMode, restoreReadingMode } = useReadingMode()
 const searchOpen = ref(false)
-let searchTrigger: HTMLElement | undefined
 
 const { data: siteSearchArticles, status: articleSearchStatus, execute: loadSearchArticles } = useFetch<PublicArticleListItem[]>('/api/blog?search=1', {
   key: 'site-search-articles',
@@ -51,18 +50,12 @@ const loadSearchData = () => {
 const openSearch = () => {
   if (searchOpen.value) return
 
-  const active = document.activeElement
-  searchTrigger = active instanceof HTMLElement ? active : undefined
   searchOpen.value = true
   loadSearchData()
 }
 
-const closeSearch = async () => {
+const closeSearch = () => {
   searchOpen.value = false
-  const trigger = searchTrigger
-  searchTrigger = undefined
-  await nextTick()
-  trigger?.focus({ preventScroll: true })
 }
 
 const handleSearchShortcut = (event: KeyboardEvent) => {

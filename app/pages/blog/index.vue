@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { searchFilterExpression, useListQuery } from "~/composables/useListQuery";
-import { toSelectOptions } from "~/utils/selectOptions";
+import { toListFilterOptions, type ListFilterField } from "~/utils/selectOptions";
 import type { PublicArticleListItem } from "~~/server/utils/publicArticles";
 
 const appConfig = useAppConfig();
 const { searchContentItems } = useArticleSearch();
 const route = useRoute();
 const router = useRouter();
-const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, clearFilters, paginate } = useListQuery(["locked"]);
-const searchInput = ref(freeSearchQuery.value);
-watch(freeSearchQuery, value => { searchInput.value = value; });
+const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, setFilter, matchesTaxonomy, clearFilters, paginate } = useListQuery(["locked"]);
 const lockOptions = [
   { value: "", label: "全部状态" },
   { value: "false", label: "公开" },
@@ -17,19 +15,6 @@ const lockOptions = [
 ];
 const lockFilter = computed(() => lockOptions.find(option => option.value === route.query.locked)?.value || "");
 
-const applyFilter = (key: "category" | "tag" | "locked" | "q", value: string) => {
-  const query = { ...route.query };
-  delete query.page;
-  if (key === "tag") delete query.tags;
-  if (key === "q") delete query.search;
-  if (value) query[key] = value;
-  else delete query[key];
-  return router.push({ query });
-};
-const resetFilters = () => {
-  searchInput.value = "";
-  return clearFilters();
-};
 const articleListPath = computed(() => freeSearchQuery.value ? "/api/blog?search=1" : "/api/blog");
 
 const { data: articles } = await useAsyncData(() => `blog-list:${articleListPath.value}`, () =>
@@ -55,12 +40,13 @@ onMounted(async () => {
     unlockTarget.value = { slug: article.slug, title: article.title, path: targetPath };
   }
 });
-const filterOptions = (label: string, values: string[]) => [
-  { value: "", label },
-  ...toSelectOptions([...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"))),
-];
-const categoryOptions = computed(() => filterOptions("全部分类", publicArticles.value.map(item => item.category)));
-const tagOptions = computed(() => filterOptions("全部标签", publicArticles.value.flatMap(item => item.tags)));
+const filters = computed<ListFilterField<"category" | "tag" | "locked">[]>(() => [
+  { key: "category", label: "分类", value: selectedCategories.value.join("、"), searchable: true,
+    options: toListFilterOptions("全部分类", publicArticles.value.map(item => item.category)) },
+  { key: "tag", label: "标签", value: selectedTags.value.join("、"), searchable: true,
+    options: toListFilterOptions("全部标签", publicArticles.value.flatMap(item => item.tags)) },
+  { key: "locked", label: "访问状态", value: lockFilter.value, options: lockOptions },
+]);
 const structuredSearchQuery = computed(() => [
   freeSearchQuery.value,
   lockFilter.value && `locked=${lockFilter.value}`,
@@ -68,11 +54,8 @@ const structuredSearchQuery = computed(() => [
   ...selectedTags.value.map((tag) => searchFilterExpression("tag", tag)),
 ].filter(Boolean).join(" "));
 const filteredArticles = computed(() => {
-  const categories = selectedCategories.value;
-  const tags = selectedTags.value;
   const candidates = publicArticles.value.filter(article =>
-    (!categories.length || categories.includes(article.category)) &&
-    (!tags.length || article.tags.some(tag => tags.includes(tag))) &&
+    matchesTaxonomy(article) &&
     (!lockFilter.value || article.locked === (lockFilter.value === "true"))
   );
   return freeSearchQuery.value ? searchContentItems(candidates, freeSearchQuery.value) : candidates;
@@ -128,42 +111,16 @@ useSiteSeo({
             </p>
           </div>
 
-          <form
-            role="search"
-            aria-label="文章筛选"
-            class="grid gap-(--space-2) border-y border-line py-(--space-2)"
-            @submit.prevent="applyFilter('q', searchInput.trim())"
-          >
-            <div class="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] items-end gap-(--space-2) max-[1200px]:grid-cols-2 max-[520px]:grid-cols-1">
-              <div class="flex min-w-0 items-end gap-2">
-                <label class="grid min-w-0 flex-1 gap-1 text-sm font-bold text-muted">
-                  关键词
-                  <input v-model="searchInput" type="search" placeholder="搜索文章" class="min-h-11 min-w-0 border border-line bg-paper px-3 text-ink outline-none focus:border-ink">
-                </label>
-                <AppButton type="submit" variant="solid" class="rounded-none" aria-label="搜索文章">
-                  <Icon name="lucide:search" mode="svg" class="size-4" aria-hidden="true" />
-                </AppButton>
-              </div>
-              <AppSelect
-                label="分类" size="md" searchable search-placeholder="搜索分类"
-                :options="categoryOptions" :model-value="selectedCategories.join('、')"
-                @update:model-value="applyFilter('category', $event)"
-              />
-              <AppSelect
-                label="标签" size="md" searchable search-placeholder="搜索标签"
-                :options="tagOptions" :model-value="selectedTags.join('、')"
-                @update:model-value="applyFilter('tag', $event)"
-              />
-              <AppSelect
-                label="访问状态" size="md" :options="lockOptions" :model-value="lockFilter"
-                @update:model-value="applyFilter('locked', $event)"
-              />
-            </div>
-            <div v-if="isFiltered" class="flex items-center justify-between gap-2 text-sm font-bold text-muted">
-              <span>找到 {{ articleCount }} 篇文章</span>
-              <AppButton size="sm" class="rounded-none" @click="resetFilters">清除筛选</AppButton>
-            </div>
-          </form>
+          <ListFilterBar
+            label="文章筛选"
+            search-label="搜索文章"
+            :search="freeSearchQuery"
+            :filters="filters"
+            :result-text="isFiltered ? `找到 ${articleCount} 篇文章` : undefined"
+            @search="setFilter('q', $event)"
+            @filter="setFilter"
+            @clear="clearFilters"
+          />
 
           <ArticleList
             v-if="filteredArticles.length > 0"

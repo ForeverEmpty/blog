@@ -542,19 +542,12 @@ watch(
       </div>
     </div>
 
-    <Teleport to="body">
-      <Transition name="dialog">
-        <div
-          v-if="previewAsset"
-          class="fixed inset-0 z-50 grid place-items-center overflow-auto bg-ink/55 p-(--space-3)"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="`预览 ${previewAsset.name}`"
-          tabindex="-1"
-          @click.self="closePreview"
-          @keydown.esc="closePreview"
-        >
-          <section class="dialog-panel grid w-full max-w-[min(1120px,94vw)] gap-(--space-2) border border-line bg-paper text-ink">
+    <AppDialog
+      :open="Boolean(previewAsset)"
+      :aria-label="previewAsset ? `预览 ${previewAsset.name}` : undefined"
+      @close="closePreview"
+    >
+          <section v-if="previewAsset" class="dialog-panel grid w-full max-w-[min(1120px,94vw)] gap-(--space-2) border border-line bg-paper text-ink">
             <header class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-(--space-2) border-b border-line p-(--space-2)">
               <div class="flex gap-1">
                 <AppButton
@@ -686,8 +679,6 @@ watch(
               </div>
             </footer>
           </section>
-        </div>
-      </Transition>
-    </Teleport>
+    </AppDialog>
   </section>
 </template>

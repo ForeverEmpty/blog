@@ -423,16 +423,7 @@ useSiteSeo({
       </div>
     </section>
 
-    <Teleport to="body">
-      <Transition name="dialog">
-        <div
-          v-if="applyOpen"
-          class="fixed inset-0 z-50 grid place-items-center overflow-auto bg-ink/55 p-(--space-3) max-[520px]:p-(--space-2)"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="friend-apply-title"
-          @click.self="closeApplyDialog"
-        >
+    <AppDialog :open="applyOpen" :dismissible="!applying" aria-labelledby="friend-apply-title" @close="closeApplyDialog">
           <form
             class="dialog-panel grid max-h-[min(760px,92vh)] w-full max-w-220 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden border border-line bg-paper text-ink"
             :class="applySubmitted ? 'max-w-150' : ''"
@@ -482,7 +473,7 @@ useSiteSeo({
                 <div class="grid grid-cols-2 gap-(--space-2) max-[680px]:grid-cols-1">
                   <label class="grid gap-2 text-sm font-bold text-muted">
                     站点名称
-                    <input v-model="applyName" required maxlength="40" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
+                    <input v-model="applyName" data-dialog-autofocus required maxlength="40" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
                   </label>
                   <label class="grid gap-2 text-sm font-bold text-muted">
                     站点链接
@@ -542,8 +533,6 @@ useSiteSeo({
               </AppButton>
             </div>
           </form>
-        </div>
-      </Transition>
-    </Teleport>
+    </AppDialog>
   </div>
 </template>

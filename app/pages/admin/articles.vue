@@ -27,6 +27,8 @@ const {
   draftSlug,
   draftTitle,
   draftDescription,
+  draftCoverUrl,
+  coverValidationError,
   generatedDescription,
   descriptionGenerating,
   descriptionGenerationError,
@@ -89,6 +91,8 @@ watch([isActive, newArticleRequested, articlesLoaded], ([active, requested, load
     v-model:draft-category="draftCategory"
     v-model:draft-tags="draftTags"
     v-model:draft-description="draftDescription"
+    v-model:draft-cover-url="draftCoverUrl"
+    :cover-validation-error="coverValidationError"
     v-model:draft-workflow-status="draftWorkflowStatus"
     v-model:draft-locked="draftLocked"
     v-model:draft-password="draftPassword"

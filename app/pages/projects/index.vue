@@ -2,12 +2,12 @@
 import ProjectListItem from "~/components/ProjectListItem.vue";
 import { queryValueList, searchFilterExpression, useListQuery } from "~/composables/useListQuery";
 import type { ProjectListEntry } from "~/types/project";
+import { toListFilterOptions, type ListFilterField } from "~/utils/selectOptions";
 
 const appConfig = useAppConfig();
 const route = useRoute();
-const router = useRouter();
 const { getSearchHighlightTerms, searchContentItems } = useArticleSearch();
-const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, clearFilters, paginate } = useListQuery(["status"]);
+const { categories: selectedCategories, tags: selectedTags, search: freeSearchQuery, setFilter, matchesTaxonomy, clearFilters, paginate } = useListQuery(["status"]);
 const { data: projectItems } = await useAsyncData("projects-list", () =>
   $fetch<ProjectListEntry[]>("/api/projects"),
   {
@@ -16,50 +16,38 @@ const { data: projectItems } = await useAsyncData("projects-list", () =>
 );
 const projects = computed(() => projectItems.value);
 const selectedStatuses = computed(() => queryValueList(route.query.status));
-const projectSearchInput = ref(freeSearchQuery.value);
+const filters = computed<ListFilterField<"category" | "tag" | "status">[]>(() => [
+  { key: "category", label: "分类", value: selectedCategories.value.join("、"), searchable: true,
+    options: toListFilterOptions("全部分类", projects.value.map(item => item.category)) },
+  { key: "tag", label: "标签", value: selectedTags.value.join("、"), searchable: true,
+    options: toListFilterOptions("全部标签", projects.value.flatMap(item => item.tags)) },
+  { key: "status", label: "项目状态", value: selectedStatuses.value.join("、"),
+    options: toListFilterOptions("全部状态", projects.value.map(item => item.status)) },
+]);
 const structuredSearchQuery = computed(() => [
   freeSearchQuery.value,
   ...selectedCategories.value.map((category) => searchFilterExpression("category", category)),
   ...selectedTags.value.map((tag) => searchFilterExpression("tag", tag)),
   ...selectedStatuses.value.map((status) => searchFilterExpression("status", status)),
 ].filter(Boolean).join(" "));
-const filteredProjects = computed(() => (
-  structuredSearchQuery.value
-    ? searchContentItems(projects.value.map((project) => ({
+const filteredProjects = computed(() => {
+  const statuses = selectedStatuses.value;
+  const candidates = projects.value.filter(project => matchesTaxonomy(project) &&
+    (!statuses.length || statuses.includes(project.status)));
+
+  return freeSearchQuery.value
+    ? searchContentItems(candidates.map((project) => ({
       ...project,
       type: "project" as const,
       pinned: project.featured,
       published: !project.hidden,
-    })), structuredSearchQuery.value)
-    : projects.value
-));
+    })), freeSearchQuery.value)
+    : candidates;
+});
 const isFiltered = computed(() => structuredSearchQuery.value.length > 0);
 const highlightTerms = computed(() => getSearchHighlightTerms(structuredSearchQuery.value));
 const pageSize = computed(() => appConfig.projects.pageSize);
 const { count: projectCount, currentPage, pageCount, startIndex: projectStartIndex, pageItems: paginatedProjects, setPage } = paginate(filteredProjects, pageSize);
-const submitProjectSearch = async () => {
-  const nextQuery = { ...route.query };
-  const query = projectSearchInput.value.trim();
-
-  if (query) {
-    nextQuery.q = query;
-  } else {
-    delete nextQuery.q;
-    delete nextQuery.search;
-  }
-
-  delete nextQuery.page;
-  await router.push({ query: nextQuery });
-};
-const setProjectQueryFilter = async (key: "category" | "tag" | "status", value: string) => {
-  const nextQuery = { ...route.query, [key]: value };
-
-  delete nextQuery.page;
-  await router.push({ query: nextQuery });
-};
-watch(freeSearchQuery, (value) => {
-  projectSearchInput.value = value;
-});
 
 useSiteSeo({
   title: appConfig.projects.title,
@@ -108,69 +96,16 @@ useSiteSeo({
             </p>
           </div>
 
-          <div
-            class="grid gap-(--space-2) border-y border-line py-(--space-2)"
-            aria-label="项目搜索"
-          >
-            <form class="grid grid-cols-[minmax(0,1fr)_auto] gap-(--space-1) max-[640px]:grid-cols-1" @submit.prevent="submitProjectSearch">
-              <label class="grid gap-1 text-sm font-bold text-muted">
-                搜索项目
-                <input
-                  v-model="projectSearchInput"
-                  class="min-h-12 border border-line bg-code-surface px-(--space-2) text-base text-ink outline-none focus:border-ink"
-                  placeholder="关键词、category=、tag=、status=、-草稿"
-                >
-              </label>
-              <AppButton class="self-end" type="submit" variant="solid">
-                <Icon name="lucide:search" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                搜索
-              </AppButton>
-            </form>
-
-            <div
-              v-if="isFiltered"
-              class="flex flex-wrap items-center justify-between gap-(--space-2)"
-              aria-label="当前项目筛选"
-            >
-              <div class="flex flex-wrap items-center gap-(--space-1) text-sm font-bold uppercase tracking-normal text-muted">
-                <span>筛选结果</span>
-                <span
-                  v-for="category in selectedCategories"
-                  :key="`category-${category}`"
-                  class="border border-line px-(--space-1) py-1 text-ink"
-                >
-                  category={{ category }}
-                </span>
-                <span
-                  v-for="tag in selectedTags"
-                  :key="`tag-${tag}`"
-                  class="border border-line px-(--space-1) py-1 text-ink"
-                >
-                  tag={{ tag }}
-                </span>
-                <span
-                  v-for="status in selectedStatuses"
-                  :key="`status-${status}`"
-                  class="border border-line px-(--space-1) py-1 text-ink"
-                >
-                  status={{ status }}
-                </span>
-                <span
-                  v-if="freeSearchQuery"
-                  class="border border-line px-(--space-1) py-1 text-ink"
-                >
-                  q={{ freeSearchQuery }}
-                </span>
-              </div>
-              <AppButton
-                size="sm"
-                class="rounded-none uppercase"
-                @click="clearFilters"
-              >
-                清除筛选
-              </AppButton>
-            </div>
-          </div>
+          <ListFilterBar
+            label="项目筛选"
+            search-label="搜索项目"
+            :search="freeSearchQuery"
+            :filters="filters"
+            :result-text="isFiltered ? `找到 ${projectCount} 个项目` : undefined"
+            @search="setFilter('q', $event)"
+            @filter="setFilter"
+            @clear="clearFilters"
+          />
 
           <div
             v-if="filteredProjects.length > 0"
@@ -183,7 +118,7 @@ useSiteSeo({
               :project="project"
               :position="projectStartIndex + index + 1"
               :highlight-terms="highlightTerms"
-              @filter="setProjectQueryFilter"
+              @filter="setFilter"
             />
           </div>
 
@@ -197,6 +132,7 @@ useSiteSeo({
             @change="setPage"
           />
 
+          <p v-else-if="isFiltered" role="status" class="m-0 py-(--space-4) text-muted">没有符合条件的项目，请调整筛选条件。</p>
           <div
             v-else
             class="grid border-t border-line"

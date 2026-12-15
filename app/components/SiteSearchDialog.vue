@@ -62,7 +62,6 @@ const emit = defineEmits<{
 
 const query = ref('')
 const activeIndex = ref(0)
-const searchInput = ref<HTMLInputElement | null>(null)
 const { getSearchHighlightTerms, getSearchMatchExcerpt, searchContentItems } = useArticleSearch()
 
 const searchItems = computed<SiteSearchResult[]>(() => [
@@ -166,38 +165,11 @@ watch(visibleResults, (results) => {
   }
 })
 
-watch(
-  () => props.open,
-  async (isOpen) => {
-    if (!import.meta.client || !isOpen) {
-      return
-    }
-
-    await nextTick()
-    searchInput.value?.focus()
-  }
-)
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="dialog">
-      <div
-        v-if="open"
-        class="fixed inset-0 z-50 grid place-items-start bg-ink/55 p-(--space-3) max-[640px]:p-(--space-2)"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="site-search-title"
-        @keydown.esc="closeSearch"
-      >
-        <button
-          class="absolute inset-0 cursor-default"
-          type="button"
-          aria-label="关闭搜索"
-          @click="closeSearch"
-        />
-
-        <section class="dialog-panel relative z-1 mx-auto mt-[8vh] grid w-full max-w-250 content-start border border-line bg-paper text-ink">
+  <AppDialog :open="open" placement="top" aria-labelledby="site-search-title" @close="closeSearch">
+        <section class="dialog-panel mx-auto grid w-full max-w-250 content-start border border-line bg-paper text-ink">
           <header class="grid gap-(--space-2) border-b border-line p-(--space-3)">
             <div class="flex items-center justify-between gap-(--space-2)">
               <div class="grid gap-1">
@@ -218,7 +190,7 @@ watch(
               <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center border border-line bg-code-surface">
                 <Icon name="lucide:search" mode="svg" class="ml-(--space-2) h-5 w-5 text-muted" aria-hidden="true" />
                 <input
-                  ref="searchInput"
+                  data-dialog-autofocus
                   v-model="query"
                   class="min-h-14 border-0 bg-transparent px-(--space-2) text-lg text-ink outline-none"
                   placeholder="例如：Nuxt category=工具 -tag=草稿"
@@ -331,7 +303,5 @@ watch(
             </div>
           </div>
         </section>
-      </div>
-    </Transition>
-  </Teleport>
+  </AppDialog>
 </template>

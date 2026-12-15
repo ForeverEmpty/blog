@@ -34,8 +34,6 @@ const props = withDefaults(defineProps<{
 })
 
 const route = useRoute()
-const root = ref<HTMLElement | null>(null)
-const panelRef = ref<HTMLElement | null>(null)
 const open = ref(false)
 const { isArticlePage, isReadingMode, setReadingMode } = useReadingMode()
 const readIds = ref<string[]>([])
@@ -292,13 +290,6 @@ const toggleOpen = () => {
 const closePanel = () => {
   open.value = false
 }
-const handleDocumentClick = (event: MouseEvent) => {
-  if (!root.value || root.value.contains(event.target as Node)) {
-    return
-  }
-
-  closePanel()
-}
 const handleDocumentKeydown = (event: KeyboardEvent) => {
   if (
     event.defaultPrevented ||
@@ -320,7 +311,7 @@ const handleDocumentKeydown = (event: KeyboardEvent) => {
   toggleReadingMode()
 }
 
-watch(open, async (isOpen) => {
+watch(open, (isOpen) => {
   if (!isOpen || !import.meta.client) {
     return
   }
@@ -329,26 +320,22 @@ watch(open, async (isOpen) => {
   if (calendarStatus.value === 'idle' || calendarStatus.value === 'error') {
     void loadCalendar()
   }
-  await nextTick()
-  panelRef.value?.focus()
 })
 
 onMounted(() => {
   calendarToday.value = formatDateKey(new Date())
   readIds.value = readStoredIds(readStorageKey)
   dismissedIds.value = readStoredIds(dismissedStorageKey)
-  document.addEventListener('click', handleDocumentClick)
   document.addEventListener('keydown', handleDocumentKeydown)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('click', handleDocumentClick)
   document.removeEventListener('keydown', handleDocumentKeydown)
 })
 </script>
 
 <template>
-  <div ref="root" class="relative justify-self-end">
+  <div class="relative justify-self-end">
     <AppButton
       variant="icon"
       :aria-label="controlBadgeCount > 0 ? `打开控制面板，${controlBadgeCount} 条未读通知` : '打开控制面板'"
@@ -368,23 +355,9 @@ onBeforeUnmount(() => {
       </span>
     </AppButton>
 
-    <Transition name="dialog">
-      <div
-        v-if="open"
-        class="fixed inset-0 z-50 grid place-items-center bg-ink/55 p-(--space-3) max-[640px]:p-(--space-2)"
-        role="presentation"
-        @click.self="closePanel"
-      >
+    <AppDialog :id="panelId" :open="open" aria-labelledby="site-control-title" @close="closePanel">
       <section
-        :id="panelId"
-        ref="panelRef"
         class="dialog-panel grid max-h-[min(760px,92vh)] w-full max-w-250 overflow-hidden border border-line bg-paper text-ink outline-none"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="site-control-title"
-        tabindex="-1"
-        @click.stop
-        @keydown.esc="closePanel"
       >
         <header class="flex items-start justify-between gap-(--space-2) border-b border-line p-(--space-3)">
           <div class="grid gap-1">
@@ -636,8 +609,7 @@ onBeforeUnmount(() => {
           </aside>
         </div>
       </section>
-      </div>
-    </Transition>
+    </AppDialog>
 
   </div>
 </template>

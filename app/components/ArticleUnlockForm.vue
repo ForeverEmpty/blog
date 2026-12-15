@@ -4,20 +4,12 @@ import { maxArticlePasswordLength } from '~~/shared/utils/articlePassword'
 const props = defineProps<{ slug: string, title: string, path: string }>()
 const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
-const dialog = ref<HTMLDialogElement>()
 const field = ref<HTMLInputElement>()
 const password = ref('')
 const pending = ref(false)
 const errorMessage = ref('')
 const controller = new AbortController()
-onMounted(() => {
-  dialog.value?.showModal()
-  field.value?.focus()
-})
-onBeforeUnmount(() => {
-  controller.abort()
-  dialog.value?.close()
-})
+onBeforeUnmount(() => controller.abort())
 
 const unlock = async () => {
   if (pending.value || !password.value.trim()) return
@@ -52,16 +44,13 @@ const unlock = async () => {
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    class="article-unlock dialog-panel fixed inset-0 m-auto w-[min(28rem,calc(100%-2rem))] border border-line bg-paper p-0 text-ink backdrop:bg-ink/55"
+  <AppDialog
+    open
     aria-labelledby="unlock-title"
     aria-describedby="unlock-article"
-    aria-modal="true"
-    @cancel.prevent="emit('close')"
-    @click.self="emit('close')"
+    @close="emit('close')"
   >
-    <form class="grid gap-(--space-2) p-(--space-3) max-[520px]:p-(--space-2)" @submit.prevent="unlock">
+    <form class="dialog-panel grid w-full max-w-112 gap-(--space-2) border border-line bg-paper p-(--space-3) text-ink max-[520px]:p-(--space-2)" @submit.prevent="unlock">
       <header class="grid gap-2">
         <h2 id="unlock-title" class="m-0 flex items-center gap-2 text-xl font-bold">
           <Icon name="lucide:lock" mode="svg" class="size-5" aria-hidden="true" />
@@ -73,6 +62,7 @@ const unlock = async () => {
       <input
         id="article-password"
         ref="field"
+        data-dialog-autofocus
         v-model="password"
         class="min-h-11 min-w-0 border border-line bg-paper px-(--space-2) outline-none focus:border-ink"
         type="password"
@@ -91,11 +81,5 @@ const unlock = async () => {
         <AppButton type="submit" variant="solid" class="rounded-none" :loading="pending" :disabled="!password.trim()">解锁阅读</AppButton>
       </div>
     </form>
-  </dialog>
+  </AppDialog>
 </template>
-
-<style>
-html:has(.article-unlock[open]) {
-  overflow: hidden;
-}
-</style>

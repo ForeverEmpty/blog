@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { normalizeMediaUrl } from '~~/shared/utils/mediaUrl'
 import { writeAtomicFile } from './atomicFile'
 import { isArticlePasswordId, readArticlePassword, storeArticlePassword } from './articlePasswordStore'
 
@@ -10,6 +11,7 @@ export type AdminArticle = {
   path: string
   title: string
   description: string
+  coverUrl?: string
   date: string
   scheduledAt?: string
   author: string
@@ -299,6 +301,15 @@ const parseScalar = (value: string) => {
   return trimmed.replace(/^["']|["']$/g, '')
 }
 
+export const parseArticleCoverInput = (value: unknown) => {
+  if (value === undefined) return
+  if (typeof value === 'string' && !value.trim()) return ''
+
+  const url = normalizeMediaUrl(value)
+  if (!url) throw createError({ status: 400, statusText: 'Invalid article cover URL' })
+  return url
+}
+
 export const parseArticleMarkdown = (raw: string, fallbackSlug: string): AdminArticle => {
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
   const frontmatter: Frontmatter = {}
@@ -358,6 +369,7 @@ export const parseArticleMarkdown = (raw: string, fallbackSlug: string): AdminAr
     path: `/blog/${fallbackSlug}`,
     title: String(frontmatter.title || fallbackSlug),
     description: String(frontmatter.description || ''),
+    coverUrl: normalizeMediaUrl(frontmatter.coverUrl),
     date: String(frontmatter.date || new Date().toISOString().slice(0, 10)),
     scheduledAt,
     author: String(frontmatter.author || 'Chanko'),
@@ -401,6 +413,10 @@ export const stringifyArticleMarkdown = (article: AdminArticle) => {
 
   if (article.authorUrl) {
     lines.push(`authorUrl: ${quoteFrontmatterValue(article.authorUrl)}`)
+  }
+
+  if (article.coverUrl) {
+    lines.push(`coverUrl: ${quoteFrontmatterValue(article.coverUrl)}`)
   }
 
   lines.push(
@@ -593,6 +609,7 @@ export const saveArticle = (payload: Partial<AdminArticle> & { title: string; pa
     path: `/blog/${slug}`,
     title: payload.title,
     description: payload.description || '',
+    coverUrl: normalizeMediaUrl(payload.coverUrl ?? existing?.coverUrl),
     date: payload.date || new Date().toISOString().slice(0, 10),
     scheduledAt,
     author: payload.author || existing?.author || 'Chanko',

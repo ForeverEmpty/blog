@@ -22,6 +22,7 @@ const props = defineProps<{
   previewPending: boolean
   previewError: string
   previewArticle: PreviewArticle
+  coverValidationError: string
   publishChecks: ArticlePublishCheck[]
   articleVersions: ManagedArticleVersion[]
   articleAutosaves: ManagedArticleAutosave[]
@@ -59,6 +60,15 @@ const draftScheduledAt = defineModel<string>('draftScheduledAt', { required: tru
 const draftCategory = defineModel<string>('draftCategory', { required: true })
 const draftTags = defineModel<string>('draftTags', { required: true })
 const draftDescription = defineModel<string>('draftDescription', { required: true })
+const draftCoverUrl = defineModel<string>('draftCoverUrl', { required: true })
+const coverPickerOpen = ref(false)
+const closeCoverPicker = () => { coverPickerOpen.value = false }
+const pickCover = (url: string) => {
+  draftCoverUrl.value = url
+  closeCoverPicker()
+}
+watch(() => props.selectedArticleId, closeCoverPicker)
+onDeactivated(closeCoverPicker)
 const draftWorkflowStatus = defineModel<ArticleWorkflowStatus>('draftWorkflowStatus', { required: true })
 const draftLocked = defineModel<boolean>('draftLocked', { required: true })
 const draftPassword = defineModel<string>('draftPassword', { required: true })
@@ -1063,6 +1073,37 @@ onBeforeUnmount(() => {
           <TaxonomyTagInput
             v-model="draftTags"
             :suggestions="props.articleTags"
+          />
+        </div>
+
+        <div class="grid gap-2 text-sm font-bold text-muted">
+          <label for="admin-article-cover-url">列表封面</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="admin-article-cover-url"
+              v-model="draftCoverUrl"
+              inputmode="url"
+              maxlength="2048"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="/media/cover.webp 或 https://example.com/cover.webp"
+              :aria-invalid="Boolean(props.coverValidationError)"
+              :aria-describedby="props.coverValidationError ? 'admin-article-cover-error' : undefined"
+              class="h-12 min-w-0 flex-[1_1_14rem] border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink"
+            >
+            <AppButton size="lg" class="rounded-none" aria-haspopup="dialog" @click="coverPickerOpen = true">
+              <Icon name="lucide:images" mode="svg" class="size-4" aria-hidden="true" />
+              从媒体库选择
+            </AppButton>
+          </div>
+          <p v-if="props.coverValidationError" id="admin-article-cover-error" class="m-0 text-sm font-normal text-muted">
+            {{ props.coverValidationError }}
+          </p>
+          <LazyAdminMediaImagePicker
+            v-if="coverPickerOpen"
+            :current="draftCoverUrl"
+            @select="pickCover"
+            @close="closeCoverPicker"
           />
         </div>
 

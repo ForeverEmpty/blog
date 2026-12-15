@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { musicProviders, parseMusicCover, parseMusicSource } from '~~/shared/utils/musicSource'
+import { normalizeMediaUrl } from '~~/shared/utils/mediaUrl'
+import { musicProviders, parseMusicSource } from '~~/shared/utils/musicSource'
 
 const props = defineProps<{ src?: string, title?: string, cover?: string }>()
 
@@ -13,7 +14,7 @@ const provider = computed(() => {
   if (current?.kind === 'qq' || current?.kind === 'netease') return musicProviders[current.kind]
 })
 const customTitle = computed(() => props.title?.trim())
-const customCover = computed(() => parseMusicCover(props.cover))
+const customCover = computed(() => normalizeMediaUrl(props.cover))
 const label = computed(() => customTitle.value || details.value?.title || provider.value || '音乐')
 const coverUrl = computed(() => customCover.value || details.value?.cover)
 const needsDetails = computed(() => Boolean(provider.value && (!customTitle.value || !customCover.value)))

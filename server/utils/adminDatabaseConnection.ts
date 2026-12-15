@@ -30,6 +30,7 @@ const schema = (sqlite: boolean) => {
     slug TEXT NOT NULL,
     title TEXT NOT NULL,
     description TEXT NOT NULL,
+    cover_url TEXT,
     date TEXT NOT NULL,
     scheduled_at TEXT,
     author TEXT NOT NULL,
@@ -53,6 +54,7 @@ const schema = (sqlite: boolean) => {
     slug TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     description TEXT NOT NULL,
+    cover_url TEXT,
     date TEXT NOT NULL,
     scheduled_at TEXT,
     author TEXT NOT NULL,
@@ -116,6 +118,8 @@ export const withPostgresAdminDatabase = async <T>(run: (client: AdminDatabaseCl
         ALTER TABLE article_autosaves ADD COLUMN IF NOT EXISTS workflow_status TEXT NOT NULL DEFAULT 'draft';
         ALTER TABLE article_versions ADD COLUMN IF NOT EXISTS scheduled_at TEXT;
         ALTER TABLE article_autosaves ADD COLUMN IF NOT EXISTS scheduled_at TEXT;
+        ALTER TABLE article_versions ADD COLUMN IF NOT EXISTS cover_url TEXT;
+        ALTER TABLE article_autosaves ADD COLUMN IF NOT EXISTS cover_url TEXT;
       `)
       postgresSchemaReady = true
     }
@@ -141,14 +145,25 @@ export const getSqliteAdminDatabase = async (): Promise<AdminDatabaseClient> => 
     const path = resolve(process.cwd(), adminSqliteFile)
     await mkdir(dirname(path), { recursive: true })
     const { DatabaseSync } = await import('node:sqlite')
-    const database = new DatabaseSync(path)
-    try {
-      database.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;')
-      database.exec(schema(true))
-      sqlite = database
-    } catch (error) {
-      database.close()
-      throw error
+    if (!sqlite) {
+      const database = new DatabaseSync(path)
+      try {
+        database.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;')
+        database.exec('BEGIN IMMEDIATE')
+        database.exec(schema(true))
+        for (const table of ['article_versions', 'article_autosaves']) {
+          const columns = database.prepare(`PRAGMA table_info(${table})`).all()
+          if (!columns.some(column => column.name === 'cover_url')) {
+            database.exec(`ALTER TABLE ${table} ADD COLUMN cover_url TEXT`)
+          }
+        }
+        database.exec('COMMIT')
+        sqlite = database
+      } catch (error) {
+        if (database.isTransaction) database.exec('ROLLBACK')
+        database.close()
+        throw error
+      }
     }
   }
 

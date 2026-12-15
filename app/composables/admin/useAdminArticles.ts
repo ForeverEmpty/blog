@@ -1,5 +1,6 @@
 import type { ArticlePublishCheck, ArticleWorkflowStatus, ManagedArticle, ManagedArticleAutosave, ManagedArticleVersion } from '~/types/admin'
 import { getHttpErrorStatus } from '~~/shared/utils/httpError'
+import { normalizeMediaUrl } from '~~/shared/utils/mediaUrl'
 import type { AdminEditContext } from './types'
 import { useAdminMarkdownPreview } from './useAdminMarkdownPreview'
 
@@ -48,6 +49,10 @@ export const useAdminArticles = ({
   const draftSlug = ref(managedArticles.value[0]?.slug || 'new-article')
   const draftTitle = ref(managedArticles.value[0]?.title || '新的文章标题')
   const draftDescription = ref(managedArticles.value[0]?.description || '用于文章列表和详情页的摘要。')
+  const draftCoverUrl = ref(managedArticles.value[0]?.coverUrl || '')
+  const coverValidationError = computed(() => draftCoverUrl.value.trim() && !normalizeMediaUrl(draftCoverUrl.value)
+    ? '请输入站内图片路径或 HTTP(S) 图片链接。'
+    : '')
   const draftCategory = ref(managedArticles.value[0]?.category || '未分类')
   const draftTags = ref((managedArticles.value[0]?.tags || ['Draft']).join(', '))
   const draftDate = ref(managedArticles.value[0]?.date || new Date().toISOString().slice(0, 10))
@@ -445,6 +450,7 @@ export const useAdminArticles = ({
     draftSlug.value = article.slug
     draftTitle.value = article.title
     draftDescription.value = article.description
+    draftCoverUrl.value = article.coverUrl || ''
     draftCategory.value = article.category
     draftTags.value = article.tags.join(', ')
     draftDate.value = article.date
@@ -461,6 +467,7 @@ export const useAdminArticles = ({
     draftSlug.value = getUniqueArticleSlug('new-article')
     draftTitle.value = '新的文章标题'
     draftDescription.value = '用于文章列表和详情页的摘要。'
+    draftCoverUrl.value = ''
     draftCategory.value = '未分类'
     draftTags.value = 'Draft'
     draftDate.value = new Date().toISOString().slice(0, 10)
@@ -527,6 +534,7 @@ export const useAdminArticles = ({
         previousSlug: current?.slug,
         title: draftTitle.value,
         description: draftDescription.value,
+        coverUrl: draftCoverUrl.value.trim(),
         date: draftDate.value,
         scheduledAt: draftWorkflowStatus.value === 'scheduled' ? fromDatetimeLocalValue(draftScheduledAt.value) : '',
         author: current?.author || 'Chanko',
@@ -544,6 +552,10 @@ export const useAdminArticles = ({
   }
 
   const saveDraft = async () => {
+    if (coverValidationError.value) {
+      setAdminNotice(coverValidationError.value)
+      return
+    }
     const { current, body } = buildDraftPayload()
     const password = removePassword.value ? null : draftPassword.value || undefined
     if (password && !password.trim()) {
@@ -785,6 +797,10 @@ export const useAdminArticles = ({
       autosaveStatus.value = '标题为空，未自动保存'
       return
     }
+    if (coverValidationError.value) {
+      autosaveStatus.value = '请修正封面地址后再保存'
+      return
+    }
 
     autosaveStatus.value = '自动保存中...'
 
@@ -814,6 +830,7 @@ export const useAdminArticles = ({
     draftSlug.value = autosave.slug
     draftTitle.value = autosave.title
     draftDescription.value = autosave.description
+    draftCoverUrl.value = autosave.coverUrl ?? current?.coverUrl ?? ''
     draftCategory.value = autosave.category
     draftTags.value = autosave.tags.join(', ')
     draftDate.value = autosave.date
@@ -909,6 +926,7 @@ export const useAdminArticles = ({
       draftCategory,
       draftTags,
       draftDescription,
+      draftCoverUrl,
       draftWorkflowStatus,
       draftScheduledAt,
       draftLocked,
@@ -989,6 +1007,8 @@ export const useAdminArticles = ({
     draftSlug,
     draftTitle,
     draftDescription,
+    draftCoverUrl,
+    coverValidationError,
     generatedDescription,
     descriptionGenerating,
     descriptionGenerationError,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui'
 import type { TooltipContentProps } from 'reka-ui'
+import { dialogPortalKey } from '~/utils/dialogPortal'
 
 const props = withDefaults(defineProps<{
   text?: string
@@ -10,6 +11,7 @@ const props = withDefaults(defineProps<{
 }>(), { side: 'bottom', align: 'start', delay: 150 })
 
 const label = computed(() => props.text?.trim())
+const dialogPortal = inject(dialogPortalKey, null)
 </script>
 
 <template>
@@ -18,7 +20,7 @@ const label = computed(() => props.text?.trim())
       <TooltipTrigger as-child>
         <slot />
       </TooltipTrigger>
-      <TooltipPortal>
+      <TooltipPortal :to="dialogPortal || undefined">
         <TooltipContent
           :side="side"
           :align="align"

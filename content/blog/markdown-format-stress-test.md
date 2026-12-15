@@ -4,8 +4,9 @@ description: "用于验证标题换行、目录高亮、正文排版和常见 Ma
 date: 2026-05-23
 author: Chanko
 authorUrl: /about
+coverUrl: /media/avatar-mpwhqdr4-97ebca795f.png
 category: "测试记录"
-views: 27
+views: 28
 workflowStatus: published
 published: true
 locked: true
@@ -16,6 +17,7 @@ tags:
   - Test
   - "Nuxt Content"
 ---
+
 
 
 

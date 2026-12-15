@@ -64,6 +64,13 @@ export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
         content: '::code-group\n```ts [example.ts]\n{selection}\n```\n::\n{cursor}',
         placeholder: 'const value = true',
         block: true
+      },
+      {
+        label: 'Mermaid 流程图',
+        icon: 'lucide:workflow',
+        content: '```mermaid\n{selection}\n```\n',
+        placeholder: 'flowchart TD\n  Start[开始] --> End[完成]',
+        block: true
       }
     ]
   },
@@ -73,14 +80,14 @@ export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
       {
         label: '变色文字',
         icon: 'lucide:palette',
-        content: ':color-text[{selection}]{cursor}',
+        content: ':color-text[{selection}]{from="" to=""}',
         placeholder: '变色文字',
         block: false
       },
       {
         label: '悬浮提示',
         icon: 'lucide:message-circle',
-        content: ':text-tooltip[{selection}]{text="提示内容"}{cursor}',
+        content: ':text-tooltip[{selection}]{text="提示内容"}',
         placeholder: '带提示的文字',
         block: false
       }
@@ -113,7 +120,7 @@ export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
       {
         label: '音乐',
         icon: 'lucide:music-2',
-        content: '::content-music{src="{selection}"}\n::\n{cursor}',
+        content: '::content-music{src="{selection}" title="" cover=""}\n::\n',
         placeholder: '/media/music.mp3',
         block: true
       }

@@ -30,6 +30,7 @@ type VersionRow = {
   slug: string
   title: string
   description: string
+  cover_url: string | null
   date: string
   scheduled_at: string | null
   author: string
@@ -86,6 +87,7 @@ const toArticleBase = (row: VersionRow | AutosaveRow): AdminArticle => {
     path: `/blog/${row.slug}`,
     title: row.title,
     description: row.description,
+    coverUrl: row.cover_url ?? undefined,
     date: row.date,
     scheduledAt: row.scheduled_at || undefined,
     author: row.author,
@@ -115,6 +117,7 @@ const toAutosave = (row: AutosaveRow): AdminArticleAutosave => {
     slug: row.slug,
     title: row.title,
     description: row.description,
+    coverUrl: row.cover_url ?? undefined,
     date: row.date,
     scheduledAt: row.scheduled_at || undefined,
     author: row.author,
@@ -203,9 +206,9 @@ export const createArticleVersion = async (article: AdminArticle, action: string
   const result = await withAdminDatabase((client) => client.query<VersionRow>(
     `INSERT INTO article_versions (
        id, slug, title, description, date, scheduled_at, author, author_url, category,
-       workflow_status, published, locked, pinned, views, tags, markdown, action
+       workflow_status, published, locked, pinned, views, tags, markdown, action, cover_url
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING *`,
     [
       id,
@@ -224,7 +227,8 @@ export const createArticleVersion = async (article: AdminArticle, action: string
       article.views,
       JSON.stringify(article.tags),
       article.markdown,
-      action
+      action,
+      article.coverUrl ?? ''
     ]
   ))
 
@@ -267,12 +271,13 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
   const result = await withAdminDatabase((client) => client.query<AutosaveRow>(
     `INSERT INTO article_autosaves (
        slug, title, description, date, scheduled_at, author, author_url, category,
-       workflow_status, published, locked, pinned, views, tags, markdown
+       workflow_status, published, locked, pinned, views, tags, markdown, cover_url
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      ON CONFLICT (slug) DO UPDATE SET
        title = EXCLUDED.title,
        description = EXCLUDED.description,
+       cover_url = EXCLUDED.cover_url,
        date = EXCLUDED.date,
        scheduled_at = EXCLUDED.scheduled_at,
        author = EXCLUDED.author,
@@ -302,7 +307,8 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
       article.pinned,
       article.views,
       JSON.stringify(article.tags),
-      article.markdown
+      article.markdown,
+      article.coverUrl ?? ''
     ]
   ))
 

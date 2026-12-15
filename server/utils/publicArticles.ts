@@ -28,7 +28,7 @@ type PublicArticleListOptions = {
 }
 
 type PublicArticleIndex = {
-  version: 2
+  version: 3
   signature: string
   generatedAt: string
   articles: PublicArticleListItem[]
@@ -104,7 +104,7 @@ const readPublicArticleIndexFile = async () => {
   const raw = await readFile(publicArticleIndexPath(), 'utf8')
   const parsed = JSON.parse(raw) as Partial<PublicArticleIndex>
 
-  if (parsed.version !== 2 || !Array.isArray(parsed.articles) || typeof parsed.signature !== 'string') {
+  if (parsed.version !== 3 || !Array.isArray(parsed.articles) || typeof parsed.signature !== 'string') {
     throw new Error('Invalid public article index')
   }
 
@@ -125,7 +125,7 @@ const writePublicArticleIndexFile = async (index: PublicArticleIndex) => {
 const buildPublicArticleIndex = async (signature: string) => {
   const articles = await readArticles()
   const index = {
-    version: 2,
+    version: 3,
     signature,
     generatedAt: new Date().toISOString(),
     articles: articles.map(toIndexedArticle),

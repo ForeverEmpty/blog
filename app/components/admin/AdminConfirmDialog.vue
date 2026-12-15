@@ -17,41 +17,12 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const dialogRef = ref<HTMLElement | null>(null)
-
-watch(
-  () => props.open,
-  async (open) => {
-    if (!open || !import.meta.client) {
-      return
-    }
-
-    await nextTick()
-    dialogRef.value?.focus()
-  }
-)
+const titleId = useId()
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition
-      name="dialog"
-    >
-      <div
-        v-if="props.open"
-        class="fixed inset-0 z-[60] grid place-items-center bg-ink/55 p-(--space-3)"
-        role="presentation"
-        @click.self="emit('cancel')"
-      >
-        <section
-          ref="dialogRef"
-          class="dialog-panel grid w-full max-w-150 gap-(--space-3) border border-line bg-paper p-(--space-3) text-ink outline-none"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-confirm-title"
-          tabindex="-1"
-          @keydown.esc="emit('cancel')"
-        >
+  <AppDialog :open="props.open" :aria-labelledby="titleId" @close="emit('cancel')">
+        <section class="dialog-panel grid w-full max-w-150 gap-(--space-3) border border-line bg-paper p-(--space-3) text-ink">
           <div class="flex items-start gap-(--space-2)">
             <span
               class="grid h-11 w-11 shrink-0 place-items-center border border-line bg-code-surface"
@@ -67,7 +38,7 @@ watch(
               <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
                 Operation Confirmation
               </p>
-              <h2 id="admin-confirm-title" class="m-0 text-[24px] font-bold leading-tight text-ink">
+              <h2 :id="titleId" class="m-0 text-[24px] font-bold leading-tight text-ink">
                 {{ props.title }}
               </h2>
               <p class="m-0 whitespace-pre-line text-base leading-[1.7] text-muted">
@@ -87,7 +58,5 @@ watch(
             </AppButton>
           </div>
         </section>
-      </div>
-    </Transition>
-  </Teleport>
+  </AppDialog>
 </template>

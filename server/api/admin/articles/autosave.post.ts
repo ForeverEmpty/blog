@@ -1,3 +1,5 @@
+import { parseArticleCoverInput } from '../../../utils/adminStorage'
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
 
@@ -12,6 +14,7 @@ export default defineEventHandler(async (event) => {
   assertSafeSlug(slug)
 
   const existing = await readArticle(slug).catch(() => null)
+  const coverUrl = parseArticleCoverInput(body.coverUrl) ?? existing?.coverUrl
   const workflowStatus = normalizeArticleWorkflowStatus(body.workflowStatus, body.published)
   const autosave = await saveArticleAutosave({
     id: slug,
@@ -19,6 +22,7 @@ export default defineEventHandler(async (event) => {
     path: `/blog/${slug}`,
     title: body.title,
     description: typeof body.description === 'string' ? body.description : '',
+    coverUrl,
     date: typeof body.date === 'string' && body.date ? body.date : new Date().toISOString().slice(0, 10),
     scheduledAt: typeof body.scheduledAt === 'string' && body.scheduledAt ? body.scheduledAt : undefined,
     author: typeof body.author === 'string' && body.author ? body.author : existing?.author || 'Chanko',

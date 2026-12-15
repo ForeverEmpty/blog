@@ -18,7 +18,6 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const dialogRef = ref<HTMLDivElement | null>(null)
 const viewportRef = ref<HTMLDivElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
 const zoom = ref(1)
@@ -189,22 +188,16 @@ const resetDragState = () => {
   }
 }
 
-watch(
-  () => props.open,
-  async (open) => {
-    if (!open) {
-      stopViewportListeners()
-      return
-    }
+watch(() => props.open, open => {
+  if (!open) stopViewportListeners()
+})
 
-    zoom.value = 1
-    await nextTick()
-    startViewportListeners()
-    updateNaturalSize()
-    await centerImage()
-    dialogRef.value?.focus()
-  }
-)
+const preparePreview = async () => {
+  zoom.value = 1
+  startViewportListeners()
+  updateNaturalSize()
+  await centerImage()
+}
 
 watch(
   () => props.src,
@@ -367,11 +360,6 @@ const handlePointerEnd = (event: PointerEvent) => {
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') {
-    close()
-    return
-  }
-
   if (event.key === '+' || event.key === '=') {
     event.preventDefault()
     zoomIn()
@@ -397,19 +385,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="dialog">
-      <div
-        v-if="open"
-        ref="dialogRef"
-        class="fixed inset-0 z-50 grid place-items-center overflow-auto bg-ink/50 p-(--space-3)"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title || alt || '图片预览'"
-        tabindex="-1"
-        @click.self="close"
-        @keydown="handleKeydown"
-      >
+  <AppDialog
+    :open="open"
+    :aria-label="title || alt || '图片预览'"
+    @close="close"
+    @opened="preparePreview"
+    @keydown="handleKeydown"
+  >
         <section
           class="dialog-panel grid max-h-[92vh] max-w-[calc(100vw-var(--space-4))] overflow-hidden border border-line bg-paper text-ink"
           :style="panelStyle"
@@ -490,7 +472,5 @@ onBeforeUnmount(() => {
             </div>
           </footer>
         </section>
-      </div>
-    </Transition>
-  </Teleport>
+  </AppDialog>
 </template>

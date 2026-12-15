@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="Value extends string">
 import type { SelectOption } from '~/utils/selectOptions'
 import { getAnchoredPopupStyle, trackAnchoredPopup } from '~/utils/anchoredPopup'
+import { dialogPortalKey } from '~/utils/dialogPortal'
 
 const props = withDefaults(defineProps<{
   options: readonly SelectOption<Value>[]
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
   searchPlaceholder: '搜索选项'
 })
 const model = defineModel<Value>({ required: true })
+const dialogPortal = inject(dialogPortalKey, null)
 const emit = defineEmits<{ edit: [text: string] }>()
 
 const controlId = useId()
@@ -235,7 +237,7 @@ onDeactivated(close)
       <Icon name="lucide:chevron-down" mode="svg" class="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2 text-muted transition-transform motion-reduce:transition-none" :class="{ 'rotate-180': open }" aria-hidden="true" />
     </div>
 
-    <Teleport to="body">
+    <Teleport :to="dialogPortal || 'body'">
       <div
         v-if="open"
         ref="popup"

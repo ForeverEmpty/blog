@@ -1,3 +1,5 @@
+import { parseMediaUrl, parseUrl } from './mediaUrl'
+
 export const musicProviders = {
   netease: '网易云音乐',
   qq: 'QQ 音乐'
@@ -15,30 +17,6 @@ const audioExtension = /\.(?:mp3|m4a|aac|wav|ogg|opus|flac|webm)$/i
 const trackId = /^\d{1,20}$/
 const qqMid = /^[a-z0-9]{6,24}$/i
 const shortToken = /^[a-z0-9_-]{1,80}$/i
-
-const parseUrl = (value: string, base?: string | URL) => {
-  try {
-    return new URL(value, base)
-  } catch {
-    return undefined
-  }
-}
-
-const parseMediaUrl = (value?: string) => {
-  const input = value?.trim()
-  if (!input || input.length > 2048 || /[\u0000-\u001f\\]/.test(input)) return
-
-  const local = /^\/(?!\/)/.test(input)
-  const url = parseUrl(input, local ? 'https://local.invalid' : undefined)
-  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) return
-  return { url, local }
-}
-
-export const parseMusicCover = (value?: string) => {
-  const media = parseMediaUrl(value)
-  if (!media) return
-  return media.local ? media.url.pathname + media.url.search : media.url.href
-}
 
 export const parseMusicSource = (value: string): MusicSource | undefined => {
   const media = parseMediaUrl(value)

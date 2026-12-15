@@ -19,6 +19,7 @@ export type ManagedArticle = {
   path: string
   title: string
   description: string
+  coverUrl?: string
   date: string
   scheduledAt?: string
   author: string

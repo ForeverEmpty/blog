@@ -1,4 +1,5 @@
 import { parseArticlePasswordChange } from '../../../utils/articlePasswordStore'
+import { parseArticleCoverInput } from '../../../utils/adminStorage'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -12,6 +13,7 @@ export default defineEventHandler(async (event) => {
 
   const slug = typeof body.slug === 'string' && body.slug ? body.slug : slugify(body.title)
   const password = parseArticlePasswordChange(body.password)
+  const coverUrl = parseArticleCoverInput(body.coverUrl)
   if (body.locked !== undefined && typeof body.locked !== 'boolean') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid lock state' })
   }
@@ -39,6 +41,7 @@ export default defineEventHandler(async (event) => {
 
   const article = await saveArticle({
     ...body,
+    coverUrl,
     password,
     id: previousSlug,
     slug
@@ -50,6 +53,7 @@ export default defineEventHandler(async (event) => {
     { key: 'title', label: '标题' },
     { key: 'slug', label: '文件名' },
     { key: 'description', label: '摘要' },
+    { key: 'coverUrl', label: '封面' },
     { key: 'date', label: '发布日期' },
     { key: 'scheduledAt', label: '定时时间' },
     { key: 'author', label: '作者' },
