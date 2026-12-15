@@ -1391,9 +1391,7 @@ onBeforeUnmount(() => {
                   / 定时 {{ formatTime(props.previewArticle.scheduledAt) }}
                 </span>
               </p>
-              <h2 class="m-0 break-words font-display text-[72px] font-normal leading-[0.95] tracking-normal max-[760px]:text-[48px] max-[520px]:text-[38px]">
-                {{ props.previewArticle.title }}
-              </h2>
+              <ArticleTitle as="h2" :title="props.previewArticle.title" />
               <p class="m-0 max-w-190 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
                 {{ props.previewArticle.description }}
               </p>

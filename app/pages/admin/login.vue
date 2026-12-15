@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHttpErrorStatus } from '~~/shared/utils/httpError'
+
 definePageMeta({
   layout: false
 })
@@ -63,11 +65,11 @@ const submitLogin = async () => {
     })
     await router.push(getSafeRedirectPath())
   } catch (error) {
-    const statusCode = isRecord(error) && 'statusCode' in error ? Number(error.statusCode) : 0
+    const status = getHttpErrorStatus(error)
 
-    if (statusCode === 503) {
+    if (status === 503) {
       errorMessage.value = '后台密码或会话密钥未正确配置，请检查 ADMIN_PASSWORD 和 ADMIN_SESSION_SECRET。'
-    } else if (statusCode === 429) {
+    } else if (status === 429) {
       errorMessage.value = '登录尝试过多，请稍后再试。'
     } else {
       errorMessage.value = '用户名或密码不正确。'
@@ -76,10 +78,6 @@ const submitLogin = async () => {
     loading.value = false
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null
-)
 
 useSiteSeo({
   title: '后台登录',

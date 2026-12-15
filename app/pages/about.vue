@@ -7,8 +7,8 @@ const { data: page } = await useAsyncData("about-page", () =>
 
 if (!page.value) {
   throw createError({
-    statusCode: 404,
-    statusMessage: "About Page Not Found",
+    status: 404,
+    statusText: "About Page Not Found",
   });
 }
 

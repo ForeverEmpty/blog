@@ -464,6 +464,7 @@ const useCanvasWordmarkMotion = ({
 | 标题 | 形成页面结构 | 是否进入目录 |
 | 表格 | 承载对比信息 | 边线和间距是否清楚 |
 | 代码块 | 展示实现片段 | 是否可以横向滚动 |
+| :text-tooltip[表格内提示]{text="提示框应浮在表格外层，横向滚动时也能跟随文字。"} | 验证表格中的 Tooltip | 提示框是否被表格边缘裁切 |
 
 ## 流程图
 
@@ -491,6 +492,22 @@ flowchart TD
 
 ::link-card{href="/about" image="/favicon.svg" title="关于 ChankoBlog" description="链接卡片可以展示图片或图标、标题、简介和跳转地址。" label="Internal Link"}
 ::
+
+## 站内音乐播放器
+
+滚动到播放器时检查曲名和封面是否自动出现，点击播放后再测试进度拖动、音量、静音和暂停。平台暂未提供可播放的音频时，可点击「打开原链接」。
+
+::content-music{src="https://music.163.com/song?id=29734849"}
+::
+
+::content-music{src="https://y.qq.com/n/ryqq/songDetail/003kf3Mc1WpmRP"}
+::
+
+## 变色文字与悬浮提示
+
+这段文字使用 :color-text[随主题取色的变色文字]，也可以指定 :color-text[自定义起止颜色]{from="#8248bd" to="#bd3366"}。
+
+将鼠标移到 :text-tooltip[带悬浮提示的文字]{text="支持鼠标悬停和键盘聚焦，按 Esc 关闭。"} 上，或用 Tab 键聚焦这段文字。
 
 ## 文档提示块
 

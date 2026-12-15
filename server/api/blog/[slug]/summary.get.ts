@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { H3Event } from "h3";
 import type { AiSummarySettings, ArticleSummary } from "~~/shared/types/aiSummary";
+import { getHttpErrorStatus } from "~~/shared/utils/httpError";
 import { generateAiSummary } from "../../../utils/aiSummaryGeneration";
 import { readAiSummarySettings } from "../../../utils/aiSummarySettings";
 import { readReadableArticleSource } from "../../../utils/publicArticles";
@@ -90,7 +91,7 @@ export default defineEventHandler(async (event) => {
       apiKey,
     });
   } catch (error) {
-    const upstreamStatus = (error as { statusCode?: number } | null)?.statusCode;
+    const upstreamStatus = getHttpErrorStatus(error);
     await writeAiSummaryFailureLog(event, slug, "AI 摘要失败：接口返回异常或内容无法解析", upstreamStatus);
     throw createError({ statusCode: 502, statusMessage: "AI summary provider request failed" });
   }

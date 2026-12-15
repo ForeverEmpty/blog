@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
+import { getHttpErrorStatus } from '~~/shared/utils/httpError'
 
 const props = defineProps<{
   error: NuxtError
@@ -7,8 +8,8 @@ const props = defineProps<{
 
 const appConfig = useAppConfig()
 
-const statusCode = computed(() => props.error.statusCode ?? 500)
-const isNotFound = computed(() => statusCode.value === 404)
+const status = computed(() => getHttpErrorStatus(props.error) ?? 500)
+const isNotFound = computed(() => status.value === 404)
 const errorTitle = computed(() => isNotFound.value
   ? appConfig.error.notFoundTitle
   : appConfig.error.fallbackTitle
@@ -29,7 +30,7 @@ const retryPage = () => {
 }
 
 useSiteSeo({
-  title: String(statusCode.value),
+  title: String(status.value),
   description: errorDescription.value,
   noindex: true
 })
@@ -44,7 +45,7 @@ useSiteSeo({
       <div class="grid max-w-280 gap-(--space-6)">
         <div class="grid gap-(--space-2)">
           <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
-            {{ appConfig.error.eyebrow }} / {{ statusCode }}
+            {{ appConfig.error.eyebrow }} / {{ status }}
           </p>
           <h1
             id="error-title"

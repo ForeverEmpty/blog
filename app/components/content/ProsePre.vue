@@ -63,7 +63,7 @@ const toggleFold = () => {
 }
 
 const copyCode = () => copy(props.code || preElement.value?.innerText || '')
-const copyLabel = computed(() => ({ idle: '复制代码', copied: '代码已复制', error: '复制失败' })[copyStatus.value])
+const copyLabel = computed(() => copyStatus.value === 'copied' ? '代码已复制' : '复制代码')
 </script>
 
 <template>

@@ -1,8 +1,7 @@
-import { writeClipboardText } from '~/utils/clipboard'
-
 export const useCodeCopy = () => {
-  const status = ref<'idle' | 'copied' | 'error'>('idle')
-  const icon = computed(() => ({ idle: 'lucide:copy', copied: 'lucide:check', error: 'lucide:circle-alert' })[status.value])
+  const writeClipboardText = useClipboardText()
+  const status = ref<'idle' | 'copied'>('idle')
+  const icon = computed(() => status.value === 'copied' ? 'lucide:check' : 'lucide:copy')
   let timer: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
 
@@ -19,15 +18,10 @@ export const useCodeCopy = () => {
 
     reset()
     const currentAttempt = attempt
-    let result: 'copied' | 'error' = 'copied'
-    try {
-      await writeClipboardText(text)
-    } catch {
-      result = 'error'
-    }
+    const copied = await writeClipboardText(text)
 
-    if (attempt === currentAttempt) {
-      status.value = result
+    if (attempt === currentAttempt && copied) {
+      status.value = 'copied'
       timer = setTimeout(reset, 1400)
     }
   }

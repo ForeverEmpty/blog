@@ -68,6 +68,25 @@ export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
     ]
   },
   {
+    group: '行内文字',
+    templates: [
+      {
+        label: '变色文字',
+        icon: 'lucide:palette',
+        content: ':color-text[{selection}]{cursor}',
+        placeholder: '变色文字',
+        block: false
+      },
+      {
+        label: '悬浮提示',
+        icon: 'lucide:message-circle',
+        content: ':text-tooltip[{selection}]{text="提示内容"}{cursor}',
+        placeholder: '带提示的文字',
+        block: false
+      }
+    ]
+  },
+  {
     group: '媒体',
     templates: [
       {
@@ -89,6 +108,13 @@ export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
         icon: 'lucide:film',
         content: '::content-video{src="/media/video.mp4" poster="/favicon.svg" title="{selection}" description="视频说明"}\n::\n{cursor}',
         placeholder: '视频标题',
+        block: true
+      },
+      {
+        label: '音乐',
+        icon: 'lucide:music-2',
+        content: '::content-music{src="{selection}"}\n::\n{cursor}',
+        placeholder: '/media/music.mp3',
         block: true
       }
     ]

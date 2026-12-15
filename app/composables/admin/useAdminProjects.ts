@@ -1,5 +1,5 @@
 import type { ManagedProject } from '~/types/admin'
-import { getErrorStatusCode } from '../useAdminApi'
+import { getHttpErrorStatus } from '~~/shared/utils/httpError'
 import type { AdminEditContext } from './types'
 
 export const useAdminProjects = ({
@@ -173,7 +173,7 @@ export const useAdminProjects = ({
       await refreshProjectsContent()
       setAdminNotice(current ? '项目已更新。' : '项目已写入 data/projects.json。')
     } catch (error) {
-      setAdminNotice(getErrorStatusCode(error) === 409 ? '项目名称已存在。' : '项目保存失败。')
+      setAdminNotice(getHttpErrorStatus(error) === 409 ? '项目名称已存在。' : '项目保存失败。')
     } finally {
       saving.value = false
     }

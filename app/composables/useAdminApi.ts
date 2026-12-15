@@ -1,16 +1,8 @@
 import type { AdminSessionStatus } from '~/types/admin'
+import { getHttpErrorStatus } from '~~/shared/utils/httpError'
 
 type AdminFetchOptions = Parameters<typeof $fetch>[1]
 export type AdminFetch = <T>(request: string, options?: AdminFetchOptions) => Promise<T>
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
-
-export const getErrorStatusCode = (error: unknown) => {
-  if (!isRecord(error)) return 0
-  if (typeof error.statusCode === 'number') return error.statusCode
-  if (typeof error.status === 'number') return error.status
-  return isRecord(error.response) && typeof error.response.status === 'number' ? error.response.status : 0
-}
 
 const isUnsafeRequest = (options?: AdminFetchOptions) => (
   !['GET', 'HEAD', 'OPTIONS'].includes(String(options?.method || 'GET').toUpperCase())
@@ -84,15 +76,15 @@ export const useAdminApi = () => {
     try {
       return await $fetch<T>(request, await createOptions(options)) as T
     } catch (error) {
-      const statusCode = getErrorStatusCode(error)
-      if (statusCode === 403 && isUnsafeRequest(options)) {
+      const status = getHttpErrorStatus(error)
+      if (status === 403 && isUnsafeRequest(options)) {
         sessionStatus.value = { ...sessionStatus.value, csrfToken: '' }
         await checkAdminSession()
         if (sessionStatus.value.csrfToken && !redirecting.value) {
           return await $fetch<T>(request, await createOptions(options)) as T
         }
       }
-      if (statusCode === 401 || statusCode === 403) await redirectToLogin()
+      if (status === 401 || status === 403) await redirectToLogin()
       throw error
     }
   }

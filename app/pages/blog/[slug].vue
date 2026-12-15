@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ArticleReadingControls from "~/components/ArticleReadingControls.vue";
-import { writeClipboardText } from "~/utils/clipboard";
+import { compactArticlePayload } from "~/utils/articlePayload";
+import { getHttpErrorStatus } from "~~/shared/utils/httpError";
 import type { PublicArticleDetail, PublicArticleListItem } from "~~/server/utils/publicArticles";
 
 definePageMeta({ middleware: "article-access" });
@@ -8,13 +9,14 @@ definePageMeta({ middleware: "article-access" });
 const appConfig = useAppConfig();
 const route = useRoute();
 const { isReadingMode, setReadingMode } = useReadingMode();
+const writeClipboardText = useClipboardText();
 const slug = computed(() => String(route.params.slug));
 const articlePath = computed(() => `/blog/${slug.value}`);
 const articleDataKey = computed(() => `blog-article-detail:${articlePath.value}`);
 const articleViewsDataKey = computed(() => `blog-article-views:${slug.value}`);
 
 const requestFetch = useRequestFetch();
-const { data: article, pending: articlePending, error: articleError } = await useAsyncData(
+const { data: article, pending: articlePending, error: articleError } = await useAsyncData<PublicArticleDetail | null>(
   articleDataKey,
   async () => {
     if (route.meta.articleError) throw route.meta.articleError;
@@ -24,18 +26,21 @@ const { data: article, pending: articlePending, error: articleError } = await us
   },
   {
     default: () => null,
+    transform: (detail) => detail && compactArticlePayload(detail),
     getCachedData: (key, app) => app.isHydrating ? app.payload.data[key] : undefined,
   },
 );
 if (import.meta.server) {
   if (article.value?.locked) useResponseHeader("Cache-Control").value = "private, no-store";
-  if (articleError.value?.statusCode === 404) setResponseStatus(404);
+  const event = useRequestEvent();
+  if (event && getHttpErrorStatus(articleError.value) === 404) setResponseStatus(event, 404);
 }
 const { data: articleSiblings } = useLazyAsyncData("blog-siblings", () =>
   $fetch<PublicArticleListItem[]>("/api/blog"),
   {
     default: () => [],
     deep: false,
+    transform: (items) => sortArticles(items.filter(isPublicArticle)).map(({ path, title, date }) => ({ path, title, date })),
   },
 );
 
@@ -68,22 +73,21 @@ const { data: articleViewStats } = useLazyAsyncData(
 );
 
 const articleViews = ref(articleViewStats.value.views);
-const articleSiblingsSorted = computed(() => sortArticles(articleSiblings.value).filter(isPublicArticle));
 const tocLinks = useContentTocLinks(() => visibleArticle.value);
 const readingStats = useContentReadingStats(() => (hasArticle.value ? article.value : null));
 const currentArticleIndex = computed(() => (
   article.value
-    ? articleSiblingsSorted.value.findIndex((item) => item.path === article.value?.path)
+    ? articleSiblings.value.findIndex((item) => item.path === article.value?.path)
     : -1
 ));
 const previousArticle = computed(() => (
   currentArticleIndex.value > 0
-    ? articleSiblingsSorted.value[currentArticleIndex.value - 1] ?? null
+    ? articleSiblings.value[currentArticleIndex.value - 1] ?? null
     : null
 ));
 const nextArticle = computed(() => (
-  currentArticleIndex.value >= 0 && currentArticleIndex.value < articleSiblingsSorted.value.length - 1
-    ? articleSiblingsSorted.value[currentArticleIndex.value + 1] ?? null
+  currentArticleIndex.value >= 0 && currentArticleIndex.value < articleSiblings.value.length - 1
+    ? articleSiblings.value[currentArticleIndex.value + 1] ?? null
     : null
 ));
 const copyMarkdownStatus = ref<"idle" | "copied" | "error">("idle");
@@ -131,13 +135,14 @@ const copyArticleMarkdown = async () => {
   }
 
   copyingMarkdown.value = true;
+  const path = route.fullPath;
 
   try {
     const { markdown } = await $fetch<{ markdown: string }>(
       `/api/blog/${encodeURIComponent(slug.value)}/markdown`,
     );
-    await writeClipboardText(markdown);
-    copyMarkdownStatus.value = "copied";
+    if (route.fullPath !== path) return;
+    copyMarkdownStatus.value = await writeClipboardText(markdown) ? "copied" : "idle";
   } catch {
     copyMarkdownStatus.value = "error";
   } finally {
@@ -300,27 +305,6 @@ const articleStyleBlocks = computed(() => {
       key: `article-content-style-${slug.value}-${index}`,
       innerHTML: style,
     }));
-});
-const articleTitleClass = computed(() => {
-  if (!article.value) {
-    return "text-[132px] leading-[0.95] max-[1100px]:text-[88px] max-[520px]:text-[56px]";
-  }
-
-  const titleLength = article.value.title.length;
-
-  if (titleLength > 64) {
-    return "text-[48px] leading-[1.08] max-[1100px]:text-[42px] max-[520px]:text-[30px]";
-  }
-
-  if (titleLength > 52) {
-    return "text-[60px] leading-[1.04] max-[1100px]:text-[50px] max-[520px]:text-[34px]";
-  }
-
-  if (titleLength > 42) {
-    return "text-[84px] leading-[1] max-[1100px]:text-[64px] max-[520px]:text-[42px]";
-  }
-
-  return "text-[132px] leading-[0.95] max-[1100px]:text-[88px] max-[520px]:text-[56px]";
 });
 
 if (hasArticle.value && article.value) {
@@ -538,13 +522,7 @@ onBeforeUnmount(() => {
                 {{ copyMarkdownLabel }}
               </AppButton>
             </div>
-            <h1
-              id="article-title"
-              class="m-0 max-w-300 break-words font-display font-normal tracking-normal text-ink text-pretty"
-              :class="articleTitleClass"
-            >
-              {{ visibleArticle.title }}
-            </h1>
+            <ArticleTitle id="article-title" :title="visibleArticle.title" />
             <p class="m-0 max-w-190 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
               {{ visibleArticle.description }}
             </p>

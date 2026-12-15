@@ -1,5 +1,5 @@
 import type { ArticlePublishCheck, ArticleWorkflowStatus, ManagedArticle, ManagedArticleAutosave, ManagedArticleVersion } from '~/types/admin'
-import { getErrorStatusCode } from '../useAdminApi'
+import { getHttpErrorStatus } from '~~/shared/utils/httpError'
 import type { AdminEditContext } from './types'
 import { useAdminMarkdownPreview } from './useAdminMarkdownPreview'
 
@@ -587,7 +587,7 @@ export const useAdminArticles = ({
       autosaveStatus.value = '已保存，自动保存已清理'
       setAdminNotice(current ? '文章已写入 content/blog，并记录旧版本。' : '文章已写入 content/blog。')
     } catch (error) {
-      setAdminNotice(getErrorStatusCode(error) === 409 ? '文章保存失败：文件名已存在。' : '文章保存失败，请检查服务端日志。')
+      setAdminNotice(getHttpErrorStatus(error) === 409 ? '文章保存失败：文件名已存在。' : '文章保存失败，请检查服务端日志。')
     } finally {
       saving.value = false
     }

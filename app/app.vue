@@ -1,8 +1,12 @@
 <script setup lang="ts">
 const appConfig = useAppConfig();
 const unlockTarget = useArticleUnlock();
+const clipboardFallback = useClipboardFallback();
 const route = useRoute();
-watch(() => route.fullPath, () => { unlockTarget.value = null; });
+watch(() => route.fullPath, () => {
+  unlockTarget.value = null;
+  clipboardFallback.value = null;
+});
 
 useHead({
   htmlAttrs: {
@@ -50,5 +54,10 @@ useHead({
     :title="unlockTarget.title"
     :path="unlockTarget.path"
     @close="unlockTarget = null"
+  />
+  <LazyClipboardCopyDialog
+    v-if="clipboardFallback !== null"
+    :text="clipboardFallback"
+    @close="clipboardFallback = null"
   />
 </template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {
-  LazyCodeGroup, LazyContentVideo, LazyDanger, LazyDocCallout, LazyLinkCard, LazyNormal,
+  LazyCodeGroup, LazyColorText, LazyContentMusic, LazyContentVideo, LazyDanger, LazyDocCallout, LazyLinkCard, LazyNormal,
   LazyProseCode, LazyProseH1, LazyProseH2, LazyProseH3, LazyProseH4, LazyProseH5, LazyProseH6,
-  LazyProseImg, LazyProsePre, LazyProseTable, LazySensitiveImage, LazySuccess, LazyTip, LazyWarning
+  LazyProseImg, LazyProsePre, LazyProseTable, LazySensitiveImage, LazySuccess, LazyTextTooltip, LazyTip, LazyWarning
 } from '#components'
 
 defineProps<{
@@ -21,10 +21,13 @@ const contentComponents = {
   h6: LazyProseH6,
   img: LazyProseImg,
   'code-group': LazyCodeGroup,
+  'color-text': LazyColorText,
+  'content-music': LazyContentMusic,
   'content-video': LazyContentVideo,
   'doc-callout': LazyDocCallout,
   'link-card': LazyLinkCard,
   'sensitive-image': LazySensitiveImage,
+  'text-tooltip': LazyTextTooltip,
   danger: LazyDanger,
   normal: LazyNormal,
   success: LazySuccess,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHttpErrorStatus } from "~~/shared/utils/httpError";
 import type { WalineInitOptions, WalineInstance } from "@waline/client";
 import { enhanceWalineEditors } from "~/utils/walineEditors";
 import { commentImageFormats, commentImageTypes, maxCommentImageBytes, maxCommentImageMiB, maxCommentLength } from "~~/shared/utils/commentLimits";
@@ -65,8 +66,8 @@ const uploadImage = async (file: File, slug: string, signal: AbortSignal) => {
   } catch (error) {
     // The old Waline editor is being removed during navigation.
     if (signal.aborted) return "";
-    const response = error as { statusCode?: number; data?: { data?: { message?: string } } };
-    throw new Error(response.data?.data?.message || (response.statusCode === 413
+    const response = error as { data?: { data?: { message?: string } } } | null;
+    throw new Error(response?.data?.data?.message || (getHttpErrorStatus(error) === 413
       ? "图片超过服务器允许的上传大小。"
       : "图片上传失败，请稍后重试。"));
   } finally {

@@ -2,6 +2,8 @@
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 
+const legacyCssSourcemapKey = "devSourcemap";
+
 export default defineNuxtConfig({
   alias: {
     pinia: fileURLToPath(import.meta.resolve("pinia")),
@@ -145,10 +147,12 @@ export default defineNuxtConfig({
         name: "chanko:css-sourcemap-compat",
         config(config) {
           const css = config.css;
-          if (css?.devSourcemap === undefined) return;
+          if (!css) return;
 
-          const legacyValue = css.devSourcemap;
-          delete css.devSourcemap;
+          // Normalize the legacy value supplied by Nuxt before Vite resolves its options.
+          const legacyValue: unknown = Reflect.get(css, legacyCssSourcemapKey);
+          if (typeof legacyValue !== "boolean") return;
+          Reflect.deleteProperty(css, legacyCssSourcemapKey);
 
           const sourcemap = config.dev?.sourcemap;
           if (typeof sourcemap !== "boolean" && sourcemap?.css === undefined) {
@@ -157,7 +161,7 @@ export default defineNuxtConfig({
         },
         configResolved(config) {
           // Tailwind 4.3 still reads the legacy key from the resolved config.
-          config.css.devSourcemap = config.dev.sourcemap.css;
+          Reflect.set(config.css, legacyCssSourcemapKey, config.dev.sourcemap.css);
         },
       },
       tailwindcss(),

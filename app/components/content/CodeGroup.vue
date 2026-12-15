@@ -90,11 +90,9 @@ const setActiveFile = (index: number) => {
 }
 
 const copyActiveCode = () => copy(activeFile.value?.code || groupElement.value?.querySelector('pre')?.innerText || '')
-const copyLabel = computed(() => ({
-  idle: `复制 ${activeFile.value?.label || '代码'}`,
-  copied: '代码已复制',
-  error: '复制失败'
-})[copyStatus.value])
+const copyLabel = computed(() => copyStatus.value === 'copied'
+  ? '代码已复制'
+  : `复制 ${activeFile.value?.label || '代码'}`)
 </script>
 
 <template>

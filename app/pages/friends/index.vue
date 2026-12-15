@@ -105,13 +105,14 @@ const submitFriendApplication = async () => {
     applySubmitted.value = true;
     resetApplyForm();
   } catch (error) {
-    const statusMessage = (error as { data?: { statusMessage?: string } })?.data?.statusMessage;
+    const details = (error as { data?: { statusText?: string; statusMessage?: string } } | null)?.data;
+    const statusText = details?.statusText ?? details?.statusMessage;
 
-    if (statusMessage === "Friend application already exists") {
+    if (statusText === "Friend application already exists") {
       applyError.value = "该站点已在友链或申请列表中。";
-    } else if (statusMessage === "Too many friend applications") {
+    } else if (statusText === "Too many friend applications") {
       applyError.value = "提交过于频繁，请稍后再试。";
-    } else if (statusMessage === "Backlink url must be a valid http(s) url") {
+    } else if (statusText === "Backlink url must be a valid http(s) url") {
       applyError.value = "返链地址需要是有效的 http(s) 链接。";
     } else {
       applyError.value = "申请未通过基础校验，请检查链接、内容长度或垃圾关键词。";
