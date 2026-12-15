@@ -23,10 +23,14 @@ const props = withDefaults(
     loop: false
   }
 )
+
+const frame = ref<HTMLElement | null>(null)
+const nearViewport = useNearViewport(frame)
+const preloadMetadata = computed(() => props.autoplay || nearViewport.value)
 </script>
 
 <template>
-  <figure class="my-(--space-4) overflow-hidden border border-line bg-code-surface">
+  <figure ref="frame" class="my-(--space-4) overflow-hidden border border-line bg-code-surface">
     <div class="relative bg-ink">
       <video
         v-if="props.src"
@@ -35,9 +39,10 @@ const props = withDefaults(
         :autoplay="props.autoplay"
         :muted="props.muted || props.autoplay"
         :loop="props.loop"
-        :poster="props.poster || undefined"
+        :poster="preloadMetadata ? props.poster || undefined : undefined"
+        :loading="props.autoplay ? 'eager' : 'lazy'"
         playsinline
-        preload="metadata"
+        :preload="preloadMetadata ? 'metadata' : 'none'"
       >
         <source :src="props.src" :type="props.type">
       </video>

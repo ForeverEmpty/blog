@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
 
           <ContentBody :value="articleRenderValue" />
 
-          <ArticleComments class="article-comments" :slug="slug" />
+          <ArticleComments :key="slug" class="article-comments" :slug="slug" />
 
           <nav
             class="article-adjacent-nav grid max-w-190 grid-cols-2 border-y border-line"

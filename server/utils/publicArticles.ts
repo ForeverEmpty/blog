@@ -35,14 +35,14 @@ type PublicArticleIndex = {
 }
 
 const publicArticleCacheTtlMs = 10_000
+const maxCachedArticleBodies = 48
 let publicArticleMetadataCache: {
   expiresAt: number
   articles: PublicArticleListItem[]
 } | undefined
 const publicArticleDetailCache = new Map<string, {
-  expiresAt: number
   signature: string
-  body: NonNullable<PublicArticle['body']>
+  body: Promise<NonNullable<PublicArticle['body']>>
 }>()
 let publicArticleIndexCache: {
   expiresAt: number
@@ -205,28 +205,36 @@ export const readPublicArticle = async (event: H3Event, slug: string): Promise<P
   const { markdown, passwordId, ...metadata } = article
   const access = await getArticleAccess(event, article)
   if (access === 'blocked' || access === 'password-required') {
-    publicArticleDetailCache.delete(slug)
     return access === 'blocked' ? null : { ...metadata, passwordRequired: true }
   }
 
-  const now = Date.now()
   const signature = createHash('sha256').update(markdown).digest('hex')
   const cachedArticle = publicArticleDetailCache.get(slug)
-  if (cachedArticle?.signature === signature && cachedArticle.expiresAt > now) {
-    return { ...metadata, passwordRequired: false, body: cachedArticle.body }
+  if (cachedArticle?.signature === signature) {
+    publicArticleDetailCache.delete(slug)
+    publicArticleDetailCache.set(slug, cachedArticle)
+    return { ...metadata, passwordRequired: false, body: await cachedArticle.body }
   }
 
-  const { body } = await parseMarkdownBody(markdown, {
+  const body = parseMarkdownBody(markdown, {
     id: `${article.slug}.md`,
     path: article.path,
     body: markdown,
-  })
+  }).then(result => result.body)
 
-  publicArticleDetailCache.set(slug, {
-    body,
-    signature,
-    expiresAt: now + publicArticleCacheTtlMs,
-  })
+  // Share in-flight parses and keep the result until the source changes or it is evicted.
+  const entry = { body, signature }
+  publicArticleDetailCache.delete(slug)
+  publicArticleDetailCache.set(slug, entry)
+  if (publicArticleDetailCache.size > maxCachedArticleBodies) {
+    const oldest = publicArticleDetailCache.keys().next()
+    if (!oldest.done) publicArticleDetailCache.delete(oldest.value)
+  }
 
-  return { ...metadata, passwordRequired: false, body }
+  try {
+    return { ...metadata, passwordRequired: false, body: await body }
+  } catch (error) {
+    if (publicArticleDetailCache.get(slug) === entry) publicArticleDetailCache.delete(slug)
+    throw error
+  }
 }

@@ -8,7 +8,8 @@ const props = defineProps<{
 }>()
 
 const diagramId = `mermaid-${useId()}`
-const ready = ref(false)
+const diagram = ref<HTMLElement | null>(null)
+const nearViewport = useNearViewport(diagram)
 const theme = ref<'default' | 'dark'>('default')
 const image = ref<string>()
 const pending = ref(false)
@@ -25,7 +26,6 @@ onMounted(() => {
   systemTheme.addEventListener('change', updateTheme)
   window.addEventListener('chanko-theme-change', updateTheme)
   updateTheme()
-  ready.value = true
 })
 
 onBeforeUnmount(() => {
@@ -33,8 +33,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('chanko-theme-change', updateTheme)
 })
 
-watch([ready, () => props.source, theme], async ([mounted, source, currentTheme], _, onCleanup) => {
-  if (!mounted) return
+watch([nearViewport, () => props.source, theme], async ([visible, source, currentTheme], _, onCleanup) => {
+  if (!visible) return
 
   const controller = new AbortController()
   onCleanup(() => controller.abort())
@@ -58,6 +58,7 @@ watch([ready, () => props.source, theme], async ([mounted, source, currentTheme]
 <template>
   <component
     :is="grouped ? 'div' : 'figure'"
+    ref="diagram"
     class="min-w-0 overflow-hidden bg-code-surface"
     :class="{ 'my-(--space-4) border border-line': !grouped }"
     :aria-busy="pending"

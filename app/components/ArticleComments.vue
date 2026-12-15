@@ -29,6 +29,7 @@ const appConfig = useAppConfig() as unknown as {
 const runtimeConfig = useRuntimeConfig();
 
 const walineRoot = ref<HTMLElement | null>(null);
+const nearViewport = useNearViewport(walineRoot);
 const isLoading = ref(false);
 const loadError = ref("");
 const uploadingImages = ref(0);
@@ -75,8 +76,8 @@ const uploadImage = async (file: File, slug: string, signal: AbortSignal) => {
   }
 };
 
-watch([walineRoot, serverURL, () => props.slug, isWalineEnabled], async ([root, url, slug, enabled], _, onCleanup) => {
-  if (!import.meta.client || !root || !enabled) return;
+watch([walineRoot, serverURL, () => props.slug, isWalineEnabled, nearViewport], async ([root, url, slug, enabled, visible], _, onCleanup) => {
+  if (!import.meta.client || !root || !enabled || !visible) return;
 
   const uploads = new AbortController();
   let widget: WalineInstance | null = null;
@@ -92,7 +93,10 @@ watch([walineRoot, serverURL, () => props.slug, isWalineEnabled], async ([root, 
   uploadingImages.value = 0;
 
   try {
-    const { init } = await import("@waline/client");
+    const [{ init }] = await Promise.all([
+      import("@waline/client"),
+      import("@waline/client/waline.css"),
+    ]);
     if (uploads.signal.aborted) return;
     widget = init({
       el: root,
@@ -157,13 +161,14 @@ watch([walineRoot, serverURL, () => props.slug, isWalineEnabled], async ([root, 
       v-else
       class="grid min-w-0 gap-(--space-2)"
     >
-      <p v-if="!isLoading && !loadError" class="m-0 text-sm leading-relaxed text-muted">
+      <p v-if="nearViewport && !isLoading && !loadError" class="m-0 text-sm leading-relaxed text-muted">
         可选取、粘贴或拖入图片，单张最多 {{ maxCommentImageMiB }} MB。
       </p>
       <p v-if="uploadingImages > 0" class="m-0 text-sm text-muted" role="status">正在上传图片…</p>
       <div
         ref="walineRoot"
         class="article-comments__waline"
+        :class="{ 'min-h-28': !nearViewport || isLoading }"
       />
       <p
         v-if="isLoading"
@@ -184,8 +189,6 @@ watch([walineRoot, serverURL, () => props.slug, isWalineEnabled], async ([root, 
 </template>
 
 <style>
-@import "@waline/client/waline.css";
-
 .article-comments {
   --waline-font-size: 16px;
   --waline-theme-color: var(--ink);
