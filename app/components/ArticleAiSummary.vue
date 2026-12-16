@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    class="max-w-190 border border-line bg-code-surface"
+    class="min-w-0 wrap-anywhere border border-line bg-code-surface"
     aria-labelledby="article-ai-summary-title"
     :aria-busy="pending"
   >

@@ -1,0 +1,1359 @@
+- generic [active] [ref=e1]:
+  - main [ref=e3]:
+    - generic "站点导航" [ref=e4]:
+      - link "ChankoBlog 首页" [ref=e5]:
+        - /url: /
+        - img "ChankoBlog" [ref=e6]
+      - navigation "主导航" [ref=e7]:
+        - link "首页" [ref=e8]:
+          - /url: /
+        - link "文章" [ref=e9]:
+          - /url: /blog
+        - link "归档" [ref=e10]:
+          - /url: /archive
+        - link "项目" [ref=e11]:
+          - /url: /projects
+        - link "友链" [ref=e12]:
+          - /url: /friends
+        - link "关于" [ref=e13]:
+          - /url: /about
+      - generic [ref=e14]:
+        - button "打开搜索" [ref=e15]
+        - radiogroup "主题模式" [ref=e20]:
+          - radio "明亮主题" [ref=e21]
+          - radio "暗色主题" [ref=e26]
+          - radio "跟随系统主题" [checked] [ref=e29]
+        - button "打开控制面板，2 条未读通知" [ref=e35]:
+          - generic [aria-hidden] [ref=e39]: "2"
+    - article [ref=e41]:
+      - complementary "文章信息" [ref=e42]:
+        - generic [ref=e43]:
+          - generic [ref=e44]:
+            - paragraph [ref=e45]: Article
+            - paragraph [ref=e46]: 2026-12-10
+          - generic [ref=e47]:
+            - generic [ref=e48]:
+              - term [ref=e49]: Words
+              - definition [ref=e50]: 3,911
+            - generic [ref=e51]:
+              - term [ref=e52]: Read Time
+              - definition [ref=e53]: 10 min
+            - generic [ref=e54]:
+              - term [ref=e55]: Views
+              - definition [ref=e56]: "9"
+            - generic [ref=e57]:
+              - term [ref=e58]: Author
+              - definition [ref=e59]:
+                - link "Chanko" [ref=e60]:
+                  - /url: /about
+            - generic [ref=e61]:
+              - term [ref=e62]: Category
+              - definition [ref=e63]: 前端
+            - generic [ref=e64]:
+              - term [ref=e65]: Tags
+              - definition [ref=e66]:
+                - generic [ref=e67]: Micro Frontends
+                - generic [ref=e68]: Sandbox
+                - generic [ref=e69]: JS/TS
+      - generic [ref=e71]:
+        - generic [ref=e72]:
+          - generic [ref=e73]:
+            - link "< 返回文章目录" [ref=e74]:
+              - /url: /blog
+            - button "复制正文 Markdown" [ref=e75]
+          - heading "JS沙箱隔离的深入浅出" [level=1] [ref=e81]
+          - paragraph [ref=e82]: 本文对比 iframe + sandbox、Web Worker、with + Proxy、沙箱快照与 ShadowRealm，说明各方案的 DOM 访问范围、网络与存储权限、超时机制和代码信任要求，并给出 TypeScript 示例。
+        - generic [ref=e83]:
+          - paragraph [ref=e84]:
+            - text: 前端
+            - strong [ref=e85]: JS 沙箱（JavaScript Sandbox）
+            - text: 用于限制脚本能访问的对象和能力。它常出现在两种场景中。一种是执行用户提交的代码，需要保护宿主页面和用户数据。另一种是运行可信的微前端子应用，需要减少全局变量冲突。选型前先确定代码的信任级别、它需要的权限，以及脚本失控时宿主能否中止它。
+          - heading "H2 沙箱作用 跳转到 H2 标题" [level=2] [ref=e86]:
+            - generic [ref=e87]: H2
+            - generic [ref=e88]: 沙箱作用
+            - link "跳转到 H2 标题" [ref=e89]:
+              - /url: "#沙箱作用"
+          - paragraph [ref=e92]: 执行不可信脚本时，需要分别考虑以下风险。
+          - list [ref=e93]:
+            - listitem [ref=e94]:
+              - strong [ref=e95]: 全局对象篡改
+              - text: ：脚本可以修改
+              - code [ref=e96]: Object.prototype
+              - text: 或重写
+              - code [ref=e97]: fetch
+              - text: ，影响宿主及其他脚本。
+            - listitem [ref=e98]:
+              - strong [ref=e99]: 资源耗尽
+              - text: ：无限循环会持续占用 CPU，反复分配并保留大量对象会消耗内存。
+            - listitem [ref=e100]:
+              - strong [ref=e101]: 敏感数据访问与外传
+              - text: ：脚本能读取哪些数据、能发出哪些请求，取决于执行环境获得的权限。
+            - listitem [ref=e102]:
+              - strong [ref=e103]: 结果处理中的 XSS
+              - text: ：即使脚本在隔离环境中执行，宿主把返回的字符串交给
+              - code [ref=e104]: innerHTML
+              - text: 时也可能引入 XSS。展示文本时用
+              - code [ref=e105]: textContent
+              - text: ，展示 HTML 时按宿主的内容安全要求进行净化。
+          - heading "H2 沙箱实现方案 跳转到 H2 标题" [level=2] [ref=e106]:
+            - generic [ref=e107]: H2
+            - generic [ref=e108]: 沙箱实现方案
+            - link "跳转到 H2 标题" [ref=e109]:
+              - /url: "#沙箱实现方案"
+          - heading "H3 示例公共代码 跳转到 H3 标题" [level=3] [ref=e112]:
+            - generic [ref=e113]: H3
+            - generic [ref=e114]: 示例公共代码
+            - link "跳转到 H3 标题" [ref=e115]:
+              - /url: "#示例公共代码"
+          - paragraph [ref=e118]:
+            - text: 把下面的文件与对应示例放在同一目录，通过支持 TypeScript 和模块 Worker 的构建工具从 HTTP(S) 页面运行。导入路径中的
+            - code [ref=e119]: .js
+            - text: 对应构建后的模块。
+            - code [ref=e120]: execute()
+            - text: 接收 JavaScript 函数体字符串，用
+            - code [ref=e121]: return
+            - text: 返回结果，或返回一个 Promise。以下三个
+            - code [ref=e122]: execute()
+            - text: 示例默认在 5 秒后触发超时处理，能否中止执行取决于各方案的运行环境。
+          - figure "sandboxShared.ts 复制代码" [ref=e123]:
+            - generic [ref=e124]:
+              - generic [ref=e125]: sandboxShared.ts
+              - button "复制代码" [ref=e126]
+            - generic [ref=e128]:
+              - generic [aria-hidden] [ref=e129]:
+                - generic [ref=e130]: "1"
+                - generic [ref=e131]: "2"
+                - generic [ref=e132]: "3"
+                - generic [ref=e133]: "4"
+                - generic [ref=e134]: "5"
+                - generic [ref=e135]: "6"
+                - generic [ref=e136]: "7"
+                - generic [ref=e137]: "8"
+                - generic [ref=e138]: "9"
+                - generic [ref=e139]: "10"
+                - generic [ref=e140]: "11"
+                - generic [ref=e141]: "12"
+                - generic [ref=e142]: "13"
+                - generic [ref=e143]: "14"
+                - generic [ref=e144]: "15"
+                - generic [ref=e145]: "16"
+                - generic [ref=e146]: "17"
+                - generic [ref=e147]: "18"
+              - code [ref=e149]:
+                - generic [ref=e150]: "export class SandboxTimeoutError extends Error {"
+                - generic [ref=e151]: "constructor() {"
+                - generic [ref=e152]: super("Sandbox execution timed out");
+                - generic [ref=e153]: this.name = "SandboxTimeoutError";
+                - generic [ref=e154]: "}"
+                - generic [ref=e155]: "}"
+                - generic [ref=e157]: export type ExecutionResponse =
+                - generic [ref=e158]: "| { ok: true; result: unknown }"
+                - generic [ref=e159]: "| { ok: false; error: string };"
+                - generic [ref=e161]: "export function isExecutionResponse(value: unknown): value is ExecutionResponse {"
+                - generic [ref=e162]: "if (typeof value !== \"object\" || value === null || !(\"ok\" in value)) {"
+                - generic [ref=e163]: return false;
+                - generic [ref=e164]: "}"
+                - generic [ref=e165]: if (value.ok === true) return Object.hasOwn(value, "result");
+                - generic [ref=e166]: return value.ok === false && "error" in value && typeof value.error === "string";
+                - generic [ref=e167]: "}"
+            - button "折叠代码" [expanded] [ref=e168]
+          - heading "H3 1. iframe + sandbox 属性 跳转到 H3 标题" [level=3] [ref=e171]:
+            - generic [ref=e172]: H3
+            - generic [ref=e173]: 1. iframe + sandbox 属性
+            - link "跳转到 H3 标题" [ref=e174]:
+              - /url: "#_1-iframe-sandbox-属性"
+          - paragraph [ref=e177]:
+            - text: iframe 中的页面有自己的
+            - code [ref=e178]: window
+            - text: 、
+            - code [ref=e179]: document
+            - text: 和全局对象。
+            - code [ref=e180]: sandbox
+            - text: 属性在这个基础上施加额外限制。写成
+            - code [ref=e181]: sandbox=""
+            - text: 会启用所有限制，逐个添加配置项可以放开相应能力。
+          - region "文章表格" [ref=e182]:
+            - table [ref=e183]:
+              - rowgroup [ref=e184]:
+                - row [ref=e185]:
+                  - columnheader "配置项" [ref=e186]
+                  - columnheader "效果" [ref=e187]
+              - rowgroup [ref=e188]:
+                - row [ref=e189]:
+                  - cell "空" [ref=e190]
+                  - cell "应用全部沙箱限制。页面仍可渲染，资源加载仍受浏览器和页面策略约束" [ref=e191]
+                - row [ref=e192]:
+                  - cell [ref=e193]:
+                    - code [ref=e194]: allow-scripts
+                  - cell "允许 iframe 中的脚本执行" [ref=e195]
+                - row [ref=e196]:
+                  - cell [ref=e197]:
+                    - code [ref=e198]: allow-same-origin
+                  - cell "保留文档原有的来源（origin）" [ref=e199]
+                - row [ref=e200]:
+                  - cell [ref=e201]:
+                    - code [ref=e202]: allow-forms
+                  - cell "允许提交表单" [ref=e203]
+                - row [ref=e204]:
+                  - cell [ref=e205]:
+                    - code [ref=e206]: allow-popups
+                  - cell "允许打开弹窗，新页面通常会继承沙箱限制" [ref=e207]
+          - complementary [ref=e208]:
+            - paragraph [ref=e213]: 严重警告
+            - paragraph [ref=e215]:
+              - text: 嵌入内容与父页原本同源时，同时启用
+              - code [ref=e216]: allow-scripts
+              - text: 和
+              - code [ref=e217]: allow-same-origin
+              - text: 会让 iframe 中的脚本获得对父页 DOM 的同源访问权限，破坏隔离。执行用户代码时，只开启功能确实需要的权限。可以把执行页放在独立来源，并让该来源与主站凭据和存储分开。
+              - link "MDN iframe" [ref=e218]:
+                - /url: https://developer.mozilla.org/zh-CN/docs/Web/HTML/Reference/Elements/iframe
+          - paragraph [ref=e219]:
+            - text: 只加
+            - code [ref=e220]: allow-scripts
+            - text: 时，iframe 使用不透明来源（opaque origin）。脚本可以操作 iframe 自己的 DOM，访问父页 DOM 和依赖来源的存储会受到限制。网络连接和资源加载要由执行页的 CSP 等机制另行约束，例如用
+            - code [ref=e221]: connect-src
+            - text: 管理连接，用
+            - code [ref=e222]: img-src
+            - text: 管理图片加载。
+            - link "MDN 同源策略" [ref=e223]:
+              - /url: https://developer.mozilla.org/zh-CN/docs/Web/Security/Defenses/Same-origin_policy
+            - text: ·
+            - link "MDN CSP" [ref=e224]:
+              - /url: https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Guides/CSP
+          - heading "H4 消息与超时 跳转到 H4 标题" [level=4] [ref=e225]:
+            - generic [ref=e226]: H4
+            - generic [ref=e227]: 消息与超时
+            - link "跳转到 H4 标题" [ref=e228]:
+              - /url: "#消息与超时"
+          - list [ref=e231]:
+            - listitem [ref=e232]:
+              - text: 父页向自己创建的
+              - code [ref=e233]: iframe.contentWindow
+              - text: 发送初始消息。由于接收方是不透明来源，
+              - code [ref=e234]: targetOrigin
+              - text: 使用
+              - code [ref=e235]: "\"*\""
+              - text: ，这条消息只传任务源码和专用端口。iframe 通过
+              - code [ref=e236]: event.source === parent
+              - text: 检查发送窗口，之后通过
+              - code [ref=e237]: MessagePort
+              - text: 返回结果。宿主收到回包时再校验消息结构。面向已知且可指定来源的窗口时，发送方应指定准确的
+              - code [ref=e238]: targetOrigin
+              - text: 。
+              - link "MDN postMessage" [ref=e239]:
+                - /url: https://developer.mozilla.org/zh-CN/docs/Web/API/Window/postMessage
+            - listitem [ref=e240]:
+              - text: 回包使用结构化克隆。普通对象、数组等可以传输，函数和 DOM 节点会导致
+              - code [ref=e241]: DataCloneError
+              - text: ，本例会把这个异常转为错误回包。
+              - link "MDN 结构化克隆" [ref=e242]:
+                - /url: https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API/Structured_clone_algorithm
+            - listitem [ref=e243]:
+              - text: 超时处理依赖父页的定时器。回调运行后才会移除 iframe。父页事件循环被阻塞时，清理也会延迟，所以这个方案无法承诺在截止时间强制停止同步脚本。
+              - link "HTML 事件循环" [ref=e244]:
+                - /url: https://html.spec.whatwg.org/multipage/webappapis.html#event-loops
+            - listitem [ref=e245]:
+              - code [ref=e246]: srcdoc
+              - text: 会继承父页的 CSP。示例中的内联脚本和
+              - code [ref=e247]: new Function
+              - text: 都可能被严格策略拦截。部署时可在独立执行页评估所需策略，让主站继续使用自己的 CSP。
+              - link "HTML 策略容器" [ref=e248]:
+                - /url: https://html.spec.whatwg.org/multipage/browsers.html#policy-containers
+              - text: ·
+              - link "MDN CSP" [ref=e249]:
+                - /url: https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Guides/CSP
+          - heading "H4 代码实现 跳转到 H4 标题" [level=4] [ref=e250]:
+            - generic [ref=e251]: H4
+            - generic [ref=e252]: 代码实现
+            - link "跳转到 H4 标题" [ref=e253]:
+              - /url: "#代码实现"
+          - figure "iframeSandbox.ts 复制代码" [ref=e256]:
+            - generic [ref=e257]:
+              - generic [ref=e258]: iframeSandbox.ts
+              - button "复制代码" [ref=e259]
+            - generic [ref=e261]:
+              - generic [aria-hidden] [ref=e262]:
+                - generic [ref=e263]: "1"
+                - generic [ref=e264]: "2"
+                - generic [ref=e265]: "3"
+                - generic [ref=e266]: "4"
+                - generic [ref=e267]: "5"
+                - generic [ref=e268]: "6"
+                - generic [ref=e269]: "7"
+                - generic [ref=e270]: "8"
+                - generic [ref=e271]: "9"
+                - generic [ref=e272]: "10"
+                - generic [ref=e273]: "11"
+                - generic [ref=e274]: "12"
+                - generic [ref=e275]: "13"
+                - generic [ref=e276]: "14"
+                - generic [ref=e277]: "15"
+                - generic [ref=e278]: "16"
+                - generic [ref=e279]: "17"
+                - generic [ref=e280]: "18"
+                - generic [ref=e281]: "19"
+                - generic [ref=e282]: "20"
+                - generic [ref=e283]: "21"
+                - generic [ref=e284]: "22"
+                - generic [ref=e285]: "23"
+                - generic [ref=e286]: "24"
+                - generic [ref=e287]: "25"
+                - generic [ref=e288]: "26"
+                - generic [ref=e289]: "27"
+                - generic [ref=e290]: "28"
+                - generic [ref=e291]: "29"
+                - generic [ref=e292]: "30"
+                - generic [ref=e293]: "31"
+                - generic [ref=e294]: "32"
+                - generic [ref=e295]: "33"
+                - generic [ref=e296]: "34"
+                - generic [ref=e297]: "35"
+                - generic [ref=e298]: "36"
+                - generic [ref=e299]: "37"
+                - generic [ref=e300]: "38"
+                - generic [ref=e301]: "39"
+                - generic [ref=e302]: "40"
+                - generic [ref=e303]: "41"
+                - generic [ref=e304]: "42"
+                - generic [ref=e305]: "43"
+                - generic [ref=e306]: "44"
+                - generic [ref=e307]: "45"
+                - generic [ref=e308]: "46"
+                - generic [ref=e309]: "47"
+                - generic [ref=e310]: "48"
+                - generic [ref=e311]: "49"
+                - generic [ref=e312]: "50"
+                - generic [ref=e313]: "51"
+                - generic [ref=e314]: "52"
+                - generic [ref=e315]: "53"
+                - generic [ref=e316]: "54"
+                - generic [ref=e317]: "55"
+                - generic [ref=e318]: "56"
+                - generic [ref=e319]: "57"
+                - generic [ref=e320]: "58"
+                - generic [ref=e321]: "59"
+                - generic [ref=e322]: "60"
+                - generic [ref=e323]: "61"
+                - generic [ref=e324]: "62"
+                - generic [ref=e325]: "63"
+                - generic [ref=e326]: "64"
+                - generic [ref=e327]: "65"
+                - generic [ref=e328]: "66"
+                - generic [ref=e329]: "67"
+                - generic [ref=e330]: "68"
+                - generic [ref=e331]: "69"
+                - generic [ref=e332]: "70"
+                - generic [ref=e333]: "71"
+                - generic [ref=e334]: "72"
+                - generic [ref=e335]: "73"
+                - generic [ref=e336]: "74"
+                - generic [ref=e337]: "75"
+                - generic [ref=e338]: "76"
+                - generic [ref=e339]: "77"
+                - generic [ref=e340]: "78"
+                - generic [ref=e341]: "79"
+                - generic [ref=e342]: "80"
+                - generic [ref=e343]: "81"
+                - generic [ref=e344]: "82"
+                - generic [ref=e345]: "83"
+                - generic [ref=e346]: "84"
+                - generic [ref=e347]: "85"
+                - generic [ref=e348]: "86"
+                - generic [ref=e349]: "87"
+                - generic [ref=e350]: "88"
+                - generic [ref=e351]: "89"
+                - generic [ref=e352]: "90"
+                - generic [ref=e353]: "91"
+                - generic [ref=e354]: "92"
+                - generic [ref=e355]: "93"
+                - generic [ref=e356]: "94"
+                - generic [ref=e357]: "95"
+                - generic [ref=e358]: "96"
+                - generic [ref=e359]: "97"
+                - generic [ref=e360]: "98"
+                - generic [ref=e361]: "99"
+                - generic [ref=e362]: "100"
+                - generic [ref=e363]: "101"
+                - generic [ref=e364]: "102"
+                - generic [ref=e365]: "103"
+                - generic [ref=e366]: "104"
+                - generic [ref=e367]: "105"
+                - generic [ref=e368]: "106"
+                - generic [ref=e369]: "107"
+                - generic [ref=e370]: "108"
+                - generic [ref=e371]: "109"
+                - generic [ref=e372]: "110"
+              - code [ref=e374]:
+                - generic [ref=e375]: "import { isExecutionResponse, SandboxTimeoutError } from \"./sandboxShared.js\";"
+                - generic [ref=e377]: "const sandboxDocument = `<!doctype html>"
+                - generic [ref=e378]: <script>
+                - generic [ref=e379]: "window.addEventListener(\"message\", async function run(event) {"
+                - generic [ref=e380]: const [port] = event.ports;
+                - generic [ref=e381]: if (event.source !== parent || typeof event.data !== "string" || !port) return;
+                - generic [ref=e383]: window.removeEventListener("message", run);
+                - generic [ref=e384]: const reply = port.postMessage.bind(port);
+                - generic [ref=e386]: "try {"
+                - generic [ref=e387]: const result = await new Function(event.data)();
+                - generic [ref=e388]: "reply({ ok: true, result });"
+                - generic [ref=e389]: "} catch (error) {"
+                - generic [ref=e390]: let message = "Code execution failed";
+                - generic [ref=e391]: "try {"
+                - generic [ref=e392]: "message = String(error instanceof Error ? error.message : error);"
+                - generic [ref=e393]: "} catch {"
+                - generic [ref=e394]: // Some thrown values cannot be converted to strings.
+                - generic [ref=e395]: "}"
+                - generic [ref=e396]: "reply({ ok: false, error: message });"
+                - generic [ref=e397]: "}"
+                - generic [ref=e398]: "});"
+                - generic [ref=e399]: "</script>`;"
+                - generic [ref=e401]: "export class IframeSandbox {"
+                - generic [ref=e402]: "private readonly pending = new Set<(reason: unknown) => void>();"
+                - generic [ref=e403]: private destroyed = false;
+                - generic [ref=e405]: "execute(code: string, timeout = 5000): Promise<unknown> {"
+                - generic [ref=e406]: "if (this.destroyed) {"
+                - generic [ref=e407]: return Promise.reject(new Error("IframeSandbox has been destroyed"));
+                - generic [ref=e408]: "}"
+                - generic [ref=e409]: "if (!Number.isFinite(timeout) || timeout < 0 || timeout > 2_147_483_647) {"
+                - generic [ref=e410]: return Promise.reject(new RangeError("Timeout must be between 0 and 2147483647 ms"));
+                - generic [ref=e411]: "}"
+                - generic [ref=e413]: "return new Promise((resolve, reject) => {"
+                - generic [ref=e414]: const deadline = performance.now() + timeout;
+                - generic [ref=e415]: const iframe = document.createElement("iframe");
+                - generic [ref=e416]: iframe.sandbox.add("allow-scripts");
+                - generic [ref=e417]: iframe.style.display = "none";
+                - generic [ref=e418]: "const { port1, port2 } = new MessageChannel();"
+                - generic [ref=e420]: "const cleanup = (): boolean => {"
+                - generic [ref=e421]: if (!this.pending.delete(cancel)) return false;
+                - generic [ref=e423]: window.clearTimeout(timer);
+                - generic [ref=e424]: iframe.removeEventListener("load", sendCode);
+                - generic [ref=e425]: port1.close();
+                - generic [ref=e426]: port2.close();
+                - generic [ref=e427]: iframe.remove();
+                - generic [ref=e428]: return true;
+                - generic [ref=e429]: "};"
+                - generic [ref=e431]: "const cancel = (reason: unknown): void => {"
+                - generic [ref=e432]: if (cleanup()) reject(reason);
+                - generic [ref=e433]: "};"
+                - generic [ref=e435]: "const sendCode = (): void => {"
+                - generic [ref=e436]: "try {"
+                - generic [ref=e437]: const frameWindow = iframe.contentWindow;
+                - generic [ref=e438]: if (!frameWindow) throw new Error("IframeSandbox could not start");
+                - generic [ref=e440]: // The sandboxed document has an opaque origin.
+                - generic [ref=e441]: frameWindow.postMessage(code, "*", [port2]);
+                - generic [ref=e442]: "} catch (error) {"
+                - generic [ref=e443]: cancel(error);
+                - generic [ref=e444]: "}"
+                - generic [ref=e445]: "};"
+                - generic [ref=e447]: "const onTimeout = (): void => cancel(new SandboxTimeoutError());"
+                - generic [ref=e448]: const timer = window.setTimeout(onTimeout, Math.max(0, deadline - performance.now()));
+                - generic [ref=e449]: this.pending.add(cancel);
+                - generic [ref=e451]: "port1.onmessage = ({ data }: MessageEvent<unknown>) => {"
+                - generic [ref=e452]: "if (performance.now() >= deadline) {"
+                - generic [ref=e453]: onTimeout();
+                - generic [ref=e454]: "} else if (!isExecutionResponse(data)) {"
+                - generic [ref=e455]: cancel(new Error("Invalid iframe result"));
+                - generic [ref=e456]: "} else if (!data.ok) {"
+                - generic [ref=e457]: cancel(new Error(data.error));
+                - generic [ref=e458]: "} else if (cleanup()) {"
+                - generic [ref=e459]: resolve(data.result);
+                - generic [ref=e460]: "}"
+                - generic [ref=e461]: "};"
+                - generic [ref=e462]: port1.onmessageerror = () => cancel(new Error("Could not read iframe result"));
+                - generic [ref=e464]: "iframe.addEventListener(\"load\", sendCode, { once: true });"
+                - generic [ref=e465]: "try {"
+                - generic [ref=e466]: iframe.srcdoc = sandboxDocument;
+                - generic [ref=e467]: document.body.appendChild(iframe);
+                - generic [ref=e468]: "} catch (error) {"
+                - generic [ref=e469]: cancel(error);
+                - generic [ref=e470]: "}"
+                - generic [ref=e471]: "});"
+                - generic [ref=e472]: "}"
+                - generic [ref=e474]: "destroy(): void {"
+                - generic [ref=e475]: this.destroyed = true;
+                - generic [ref=e476]: const reason = new Error("IframeSandbox has been destroyed");
+                - generic [ref=e477]: for (const cancel of this.pending) cancel(reason);
+                - generic [ref=e478]: "}"
+                - generic [ref=e480]: /** Allows new executions after destroy(). Each execution creates its own iframe. */
+                - generic [ref=e481]: "build(): void {"
+                - generic [ref=e482]: this.destroyed = false;
+                - generic [ref=e483]: "}"
+                - generic [ref=e484]: "}"
+            - button "展开全部 110 行" [ref=e485]
+          - heading "H4 适用场景 跳转到 H4 标题" [level=4] [ref=e488]:
+            - generic [ref=e489]: H4
+            - generic [ref=e490]: 适用场景
+            - link "跳转到 H4 标题" [ref=e491]:
+              - /url: "#适用场景"
+          - paragraph [ref=e494]: 适合需要独立 DOM 的演示、代码预览或插件界面。面向用户提交的任意代码时，还要根据业务限制网络、存储和传入的数据，并单独评估资源耗尽风险。
+          - heading "H3 2. Web Worker 跳转到 H3 标题" [level=3] [ref=e495]:
+            - generic [ref=e496]: H3
+            - generic [ref=e497]: 2. Web Worker
+            - link "跳转到 H3 标题" [ref=e498]:
+              - /url: "#_2-web-worker"
+          - paragraph [ref=e501]:
+            - text: Worker 有独立的执行线程和全局对象，无法直接访问页面的
+            - code [ref=e502]: window
+            - text: 、
+            - code [ref=e503]: document
+            - text: 或 DOM。主线程通过消息提交任务，Worker 异步回传结构化克隆结果。Worker 仍能使用浏览器提供的网络和存储 API，例如
+            - code [ref=e504]: WebSocket
+            - text: 和
+            - code [ref=e505]: IndexedDB
+            - text: 。示例中的 API 黑名单和变量遮蔽只限制了少量常用入口。
+            - link "MDN Web Workers" [ref=e506]:
+              - /url: https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API/Using_web_workers
+          - heading "H4 权限与超时 跳转到 H4 标题" [level=4] [ref=e507]:
+            - generic [ref=e508]: H4
+            - generic [ref=e509]: 权限与超时
+            - link "跳转到 H4 标题" [ref=e510]:
+              - /url: "#权限与超时"
+          - list [ref=e513]:
+            - listitem [ref=e514]:
+              - text: 页面可以用 CSP 的
+              - code [ref=e515]: worker-src
+              - text: 控制从哪里创建 Worker。对于示例中从 HTTP(S) 加载的模块 Worker，其执行策略由 Worker 脚本响应里的 CSP 决定。部署时分别检查页面和 Worker 脚本的策略。
+              - link "MDN Worker 构造器" [ref=e516]:
+                - /url: https://developer.mozilla.org/en-US/docs/Web/API/Worker/Worker
+              - text: ·
+              - link "MDN Worker 的 CSP" [ref=e517]:
+                - /url: https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers#content_security_policy
+            - listitem [ref=e518]:
+              - text: 主线程可以在定时器触发后调用
+              - code [ref=e519]: worker.terminate()
+              - text: ，即使 Worker 正在同步执行，也能从外部终止该 Worker。若主线程繁忙，发出终止指令的时间仍可能延后。
+              - link "MDN Worker.terminate()" [ref=e520]:
+                - /url: https://developer.mozilla.org/en-US/docs/Web/API/Worker/terminate
+          - heading "H4 代码实现 跳转到 H4 标题" [level=4] [ref=e521]:
+            - generic [ref=e522]: H4
+            - generic [ref=e523]: 代码实现
+            - link "跳转到 H4 标题" [ref=e524]:
+              - /url: "#代码实现-1"
+          - figure [ref=e527]:
+            - generic [ref=e528]:
+              - tablist "代码文件" [ref=e529]:
+                - tab "webWorkerSandbox.ts" [selected] [ref=e530]
+                - tab "worker-sandbox.ts" [ref=e532]
+              - button "复制 webWorkerSandbox.ts" [ref=e534]
+            - generic [ref=e535]:
+              - generic [ref=e537]:
+                - generic [aria-hidden] [ref=e538]:
+                  - generic [ref=e539]: "1"
+                  - generic [ref=e540]: "2"
+                  - generic [ref=e541]: "3"
+                  - generic [ref=e542]: "4"
+                  - generic [ref=e543]: "5"
+                  - generic [ref=e544]: "6"
+                  - generic [ref=e545]: "7"
+                  - generic [ref=e546]: "8"
+                  - generic [ref=e547]: "9"
+                  - generic [ref=e548]: "10"
+                  - generic [ref=e549]: "11"
+                  - generic [ref=e550]: "12"
+                  - generic [ref=e551]: "13"
+                  - generic [ref=e552]: "14"
+                  - generic [ref=e553]: "15"
+                  - generic [ref=e554]: "16"
+                  - generic [ref=e555]: "17"
+                  - generic [ref=e556]: "18"
+                  - generic [ref=e557]: "19"
+                  - generic [ref=e558]: "20"
+                  - generic [ref=e559]: "21"
+                  - generic [ref=e560]: "22"
+                  - generic [ref=e561]: "23"
+                  - generic [ref=e562]: "24"
+                  - generic [ref=e563]: "25"
+                  - generic [ref=e564]: "26"
+                  - generic [ref=e565]: "27"
+                  - generic [ref=e566]: "28"
+                  - generic [ref=e567]: "29"
+                  - generic [ref=e568]: "30"
+                  - generic [ref=e569]: "31"
+                  - generic [ref=e570]: "32"
+                  - generic [ref=e571]: "33"
+                  - generic [ref=e572]: "34"
+                  - generic [ref=e573]: "35"
+                  - generic [ref=e574]: "36"
+                  - generic [ref=e575]: "37"
+                  - generic [ref=e576]: "38"
+                  - generic [ref=e577]: "39"
+                  - generic [ref=e578]: "40"
+                  - generic [ref=e579]: "41"
+                  - generic [ref=e580]: "42"
+                  - generic [ref=e581]: "43"
+                  - generic [ref=e582]: "44"
+                  - generic [ref=e583]: "45"
+                  - generic [ref=e584]: "46"
+                  - generic [ref=e585]: "47"
+                  - generic [ref=e586]: "48"
+                  - generic [ref=e587]: "49"
+                  - generic [ref=e588]: "50"
+                  - generic [ref=e589]: "51"
+                  - generic [ref=e590]: "52"
+                  - generic [ref=e591]: "53"
+                  - generic [ref=e592]: "54"
+                  - generic [ref=e593]: "55"
+                  - generic [ref=e594]: "56"
+                  - generic [ref=e595]: "57"
+                  - generic [ref=e596]: "58"
+                  - generic [ref=e597]: "59"
+                  - generic [ref=e598]: "60"
+                  - generic [ref=e599]: "61"
+                  - generic [ref=e600]: "62"
+                  - generic [ref=e601]: "63"
+                  - generic [ref=e602]: "64"
+                  - generic [ref=e603]: "65"
+                  - generic [ref=e604]: "66"
+                  - generic [ref=e605]: "67"
+                  - generic [ref=e606]: "68"
+                  - generic [ref=e607]: "69"
+                  - generic [ref=e608]: "70"
+                  - generic [ref=e609]: "71"
+                  - generic [ref=e610]: "72"
+                  - generic [ref=e611]: "73"
+                  - generic [ref=e612]: "74"
+                  - generic [ref=e613]: "75"
+                  - generic [ref=e614]: "76"
+                  - generic [ref=e615]: "77"
+                  - generic [ref=e616]: "78"
+                  - generic [ref=e617]: "79"
+                  - generic [ref=e618]: "80"
+                  - generic [ref=e619]: "81"
+                  - generic [ref=e620]: "82"
+                - code [ref=e622]:
+                  - generic [ref=e623]: "import { isExecutionResponse, SandboxTimeoutError } from \"./sandboxShared.js\";"
+                  - generic [ref=e624]: "import type { WorkerExecutionRequest } from \"./worker-sandbox.js\";"
+                  - generic [ref=e626]: "export class WebWorkerSandbox {"
+                  - generic [ref=e627]: "private readonly pending = new Set<(reason: unknown) => void>();"
+                  - generic [ref=e628]: private destroyed = false;
+                  - generic [ref=e630]: "execute(code: string, timeout = 5000): Promise<unknown> {"
+                  - generic [ref=e631]: "if (this.destroyed) {"
+                  - generic [ref=e632]: return Promise.reject(new Error("WebWorkerSandbox has been destroyed"));
+                  - generic [ref=e633]: "}"
+                  - generic [ref=e634]: "if (!Number.isFinite(timeout) || timeout < 0 || timeout > 2_147_483_647) {"
+                  - generic [ref=e635]: return Promise.reject(
+                  - generic [ref=e636]: new RangeError("Timeout must be between 0 and 2147483647 ms"),
+                  - generic [ref=e637]: );
+                  - generic [ref=e638]: "}"
+                  - generic [ref=e640]: "return new Promise((resolve, reject) => {"
+                  - generic [ref=e641]: const deadline = performance.now() + timeout;
+                  - generic [ref=e642]: "const { port1, port2 } = new MessageChannel();"
+                  - generic [ref=e643]: "let worker: Worker;"
+                  - generic [ref=e644]: "try {"
+                  - generic [ref=e645]: "worker = new Worker(new URL(\"./worker-sandbox.js\", import.meta.url), {"
+                  - generic [ref=e646]: "type: \"module\","
+                  - generic [ref=e647]: "});"
+                  - generic [ref=e648]: "} catch (error) {"
+                  - generic [ref=e649]: port1.close();
+                  - generic [ref=e650]: port2.close();
+                  - generic [ref=e651]: reject(error);
+                  - generic [ref=e652]: return;
+                  - generic [ref=e653]: "}"
+                  - generic [ref=e655]: "const cleanup = (): boolean => {"
+                  - generic [ref=e656]: if (!this.pending.delete(cancel)) return false;
+                  - generic [ref=e658]: globalThis.clearTimeout(timer);
+                  - generic [ref=e659]: port1.close();
+                  - generic [ref=e660]: port2.close();
+                  - generic [ref=e661]: worker.terminate();
+                  - generic [ref=e662]: return true;
+                  - generic [ref=e663]: "};"
+                  - generic [ref=e665]: "const cancel = (reason: unknown): void => {"
+                  - generic [ref=e666]: if (cleanup()) reject(reason);
+                  - generic [ref=e667]: "};"
+                  - generic [ref=e669]: "const onTimeout = (): void => cancel(new SandboxTimeoutError());"
+                  - generic [ref=e670]: const timer = globalThis.setTimeout(onTimeout, Math.max(0, deadline - performance.now()));
+                  - generic [ref=e671]: this.pending.add(cancel);
+                  - generic [ref=e673]: "port1.onmessage = ({ data }: MessageEvent<unknown>) => {"
+                  - generic [ref=e674]: "if (performance.now() >= deadline) {"
+                  - generic [ref=e675]: onTimeout();
+                  - generic [ref=e676]: "} else if (!isExecutionResponse(data)) {"
+                  - generic [ref=e677]: cancel(new Error("Invalid Worker result"));
+                  - generic [ref=e678]: "} else if (!data.ok) {"
+                  - generic [ref=e679]: cancel(new Error(data.error));
+                  - generic [ref=e680]: "} else if (cleanup()) {"
+                  - generic [ref=e681]: resolve(data.result);
+                  - generic [ref=e682]: "}"
+                  - generic [ref=e683]: "};"
+                  - generic [ref=e684]: port1.onmessageerror = () => cancel(new Error("Could not read Worker result"));
+                  - generic [ref=e685]: "worker.onerror = (event) => {"
+                  - generic [ref=e686]: event.preventDefault();
+                  - generic [ref=e687]: cancel(new Error(event.message || "Worker failed to load or execute"));
+                  - generic [ref=e688]: "};"
+                  - generic [ref=e690]: "try {"
+                  - generic [ref=e691]: "const request: WorkerExecutionRequest = { code };"
+                  - generic [ref=e692]: worker.postMessage(request, [port2]);
+                  - generic [ref=e693]: "} catch (error) {"
+                  - generic [ref=e694]: cancel(error);
+                  - generic [ref=e695]: "}"
+                  - generic [ref=e696]: "});"
+                  - generic [ref=e697]: "}"
+                  - generic [ref=e699]: "destroy(): void {"
+                  - generic [ref=e700]: this.destroyed = true;
+                  - generic [ref=e701]: const reason = new Error("WebWorkerSandbox has been destroyed");
+                  - generic [ref=e702]: for (const cancel of this.pending) cancel(reason);
+                  - generic [ref=e703]: "}"
+                  - generic [ref=e704]: "}"
+              - button "展开全部 82 行" [ref=e705]
+          - heading "H4 适用场景 跳转到 H4 标题" [level=4] [ref=e708]:
+            - generic [ref=e709]: H4
+            - generic [ref=e710]: 适用场景
+            - link "跳转到 H4 标题" [ref=e711]:
+              - /url: "#适用场景-1"
+          - paragraph [ref=e714]: 适合可信的 JSON 转换、公式计算等非 UI 任务，尤其是希望把计算移出主线程并能随时取消的场景。接收用户输入时，优先考虑用固定的 Worker 程序处理数据或受限表达式。接受任意 JavaScript 代码时，还需要单独设计来源隔离、网络和存储权限，以及资源上限。
+          - heading "H3 3. with + Proxy 跳转到 H3 标题" [level=3] [ref=e715]:
+            - generic [ref=e716]: H3
+            - generic [ref=e717]: 3. with + Proxy
+            - link "跳转到 H3 标题" [ref=e718]:
+              - /url: "#_3-with-proxy"
+          - paragraph [ref=e721]:
+            - code [ref=e722]: with
+            - text: 会在名字解析时优先查询指定对象，
+            - code [ref=e723]: Proxy
+            - text: 可以接管这次查询。下面的示例利用两者给可信脚本提供一组约定的全局变量，并把一部分写入留在当前执行的代理对象中。
+          - complementary [ref=e724]:
+            - paragraph [ref=e729]: 严重警告
+            - paragraph [ref=e731]:
+              - text: 代码与宿主在同一个环境中运行，示例还直接共享
+              - code [ref=e732]: Object
+              - text: 、
+              - code [ref=e733]: Array
+              - text: 等内置对象。代理能控制经由它的属性查询，脚本持有的共享引用仍然有效。
+              - strong [ref=e734]: 这段实现只适合可信代码的作用域管理。
+          - paragraph [ref=e735]:
+            - text: 示例会用无原型对象保存局部变量，并显式处理影响
+            - code [ref=e736]: with
+            - text: 名字查找的
+            - code [ref=e737]: Symbol.unscopables
+            - text: 。超时只能在主线程重新获得控制后被处理。
+            - code [ref=e738]: destroy()
+            - text: 会拒绝正在等待的任务并清理示例注册的定时器，已经执行的副作用仍然存在。
+            - code [ref=e739]: with
+            - text: 语句本身要求非严格模式，构造这段函数体还受宿主 CSP 对
+            - code [ref=e740]: new Function
+            - text: 的限制。
+            - link "MDN with" [ref=e741]:
+              - /url: https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Statements/with
+          - heading "H4 代码实现 跳转到 H4 标题" [level=4] [ref=e742]:
+            - generic [ref=e743]: H4
+            - generic [ref=e744]: 代码实现
+            - link "跳转到 H4 标题" [ref=e745]:
+              - /url: "#代码实现-2"
+          - figure "proxySandbox.ts 复制代码" [ref=e748]:
+            - generic [ref=e749]:
+              - generic [ref=e750]: proxySandbox.ts
+              - button "复制代码" [ref=e751]
+            - generic [ref=e753]:
+              - generic [aria-hidden] [ref=e754]:
+                - generic [ref=e755]: "1"
+                - generic [ref=e756]: "2"
+                - generic [ref=e757]: "3"
+                - generic [ref=e758]: "4"
+                - generic [ref=e759]: "5"
+                - generic [ref=e760]: "6"
+                - generic [ref=e761]: "7"
+                - generic [ref=e762]: "8"
+                - generic [ref=e763]: "9"
+                - generic [ref=e764]: "10"
+                - generic [ref=e765]: "11"
+                - generic [ref=e766]: "12"
+                - generic [ref=e767]: "13"
+                - generic [ref=e768]: "14"
+                - generic [ref=e769]: "15"
+                - generic [ref=e770]: "16"
+                - generic [ref=e771]: "17"
+                - generic [ref=e772]: "18"
+                - generic [ref=e773]: "19"
+                - generic [ref=e774]: "20"
+                - generic [ref=e775]: "21"
+                - generic [ref=e776]: "22"
+                - generic [ref=e777]: "23"
+                - generic [ref=e778]: "24"
+                - generic [ref=e779]: "25"
+                - generic [ref=e780]: "26"
+                - generic [ref=e781]: "27"
+                - generic [ref=e782]: "28"
+                - generic [ref=e783]: "29"
+                - generic [ref=e784]: "30"
+                - generic [ref=e785]: "31"
+                - generic [ref=e786]: "32"
+                - generic [ref=e787]: "33"
+                - generic [ref=e788]: "34"
+                - generic [ref=e789]: "35"
+                - generic [ref=e790]: "36"
+                - generic [ref=e791]: "37"
+                - generic [ref=e792]: "38"
+                - generic [ref=e793]: "39"
+                - generic [ref=e794]: "40"
+                - generic [ref=e795]: "41"
+                - generic [ref=e796]: "42"
+                - generic [ref=e797]: "43"
+                - generic [ref=e798]: "44"
+                - generic [ref=e799]: "45"
+                - generic [ref=e800]: "46"
+                - generic [ref=e801]: "47"
+                - generic [ref=e802]: "48"
+                - generic [ref=e803]: "49"
+                - generic [ref=e804]: "50"
+                - generic [ref=e805]: "51"
+                - generic [ref=e806]: "52"
+                - generic [ref=e807]: "53"
+                - generic [ref=e808]: "54"
+                - generic [ref=e809]: "55"
+                - generic [ref=e810]: "56"
+                - generic [ref=e811]: "57"
+                - generic [ref=e812]: "58"
+                - generic [ref=e813]: "59"
+                - generic [ref=e814]: "60"
+                - generic [ref=e815]: "61"
+                - generic [ref=e816]: "62"
+                - generic [ref=e817]: "63"
+                - generic [ref=e818]: "64"
+                - generic [ref=e819]: "65"
+                - generic [ref=e820]: "66"
+                - generic [ref=e821]: "67"
+                - generic [ref=e822]: "68"
+                - generic [ref=e823]: "69"
+                - generic [ref=e824]: "70"
+                - generic [ref=e825]: "71"
+                - generic [ref=e826]: "72"
+                - generic [ref=e827]: "73"
+                - generic [ref=e828]: "74"
+                - generic [ref=e829]: "75"
+                - generic [ref=e830]: "76"
+                - generic [ref=e831]: "77"
+                - generic [ref=e832]: "78"
+                - generic [ref=e833]: "79"
+                - generic [ref=e834]: "80"
+                - generic [ref=e835]: "81"
+                - generic [ref=e836]: "82"
+                - generic [ref=e837]: "83"
+                - generic [ref=e838]: "84"
+                - generic [ref=e839]: "85"
+                - generic [ref=e840]: "86"
+                - generic [ref=e841]: "87"
+                - generic [ref=e842]: "88"
+                - generic [ref=e843]: "89"
+                - generic [ref=e844]: "90"
+                - generic [ref=e845]: "91"
+                - generic [ref=e846]: "92"
+                - generic [ref=e847]: "93"
+                - generic [ref=e848]: "94"
+                - generic [ref=e849]: "95"
+                - generic [ref=e850]: "96"
+                - generic [ref=e851]: "97"
+                - generic [ref=e852]: "98"
+                - generic [ref=e853]: "99"
+                - generic [ref=e854]: "100"
+                - generic [ref=e855]: "101"
+                - generic [ref=e856]: "102"
+                - generic [ref=e857]: "103"
+                - generic [ref=e858]: "104"
+                - generic [ref=e859]: "105"
+                - generic [ref=e860]: "106"
+                - generic [ref=e861]: "107"
+                - generic [ref=e862]: "108"
+                - generic [ref=e863]: "109"
+                - generic [ref=e864]: "110"
+                - generic [ref=e865]: "111"
+                - generic [ref=e866]: "112"
+                - generic [ref=e867]: "113"
+                - generic [ref=e868]: "114"
+                - generic [ref=e869]: "115"
+                - generic [ref=e870]: "116"
+                - generic [ref=e871]: "117"
+                - generic [ref=e872]: "118"
+                - generic [ref=e873]: "119"
+                - generic [ref=e874]: "120"
+                - generic [ref=e875]: "121"
+                - generic [ref=e876]: "122"
+                - generic [ref=e877]: "123"
+                - generic [ref=e878]: "124"
+                - generic [ref=e879]: "125"
+                - generic [ref=e880]: "126"
+                - generic [ref=e881]: "127"
+                - generic [ref=e882]: "128"
+                - generic [ref=e883]: "129"
+                - generic [ref=e884]: "130"
+                - generic [ref=e885]: "131"
+                - generic [ref=e886]: "132"
+                - generic [ref=e887]: "133"
+                - generic [ref=e888]: "134"
+                - generic [ref=e889]: "135"
+                - generic [ref=e890]: "136"
+                - generic [ref=e891]: "137"
+                - generic [ref=e892]: "138"
+                - generic [ref=e893]: "139"
+                - generic [ref=e894]: "140"
+                - generic [ref=e895]: "141"
+                - generic [ref=e896]: "142"
+                - generic [ref=e897]: "143"
+                - generic [ref=e898]: "144"
+                - generic [ref=e899]: "145"
+                - generic [ref=e900]: "146"
+                - generic [ref=e901]: "147"
+                - generic [ref=e902]: "148"
+                - generic [ref=e903]: "149"
+                - generic [ref=e904]: "150"
+                - generic [ref=e905]: "151"
+                - generic [ref=e906]: "152"
+                - generic [ref=e907]: "153"
+                - generic [ref=e908]: "154"
+                - generic [ref=e909]: "155"
+                - generic [ref=e910]: "156"
+                - generic [ref=e911]: "157"
+                - generic [ref=e912]: "158"
+                - generic [ref=e913]: "159"
+                - generic [ref=e914]: "160"
+                - generic [ref=e915]: "161"
+                - generic [ref=e916]: "162"
+                - generic [ref=e917]: "163"
+                - generic [ref=e918]: "164"
+                - generic [ref=e919]: "165"
+                - generic [ref=e920]: "166"
+                - generic [ref=e921]: "167"
+                - generic [ref=e922]: "168"
+              - code [ref=e924]:
+                - generic [ref=e925]: "import { SandboxTimeoutError } from \"./sandboxShared.js\";"
+                - generic [ref=e927]: type Timer = ReturnType<typeof globalThis.setTimeout>;
+                - generic [ref=e928]: "type TimerCallback = (...args: unknown[]) => unknown;"
+                - generic [ref=e930]: /** Provides a scoped set of globals for trusted scripts in the host realm. */
+                - generic [ref=e931]: "export class ProxySandbox {"
+                - generic [ref=e932]: private readonly BLOCKED = new Set([
+                - generic [ref=e933]: "\"eval\","
+                - generic [ref=e934]: "\"Function\","
+                - generic [ref=e935]: "\"importScripts\","
+                - generic [ref=e936]: "\"XMLHttpRequest\","
+                - generic [ref=e937]: "\"fetch\","
+                - generic [ref=e938]: "\"WebSocket\","
+                - generic [ref=e939]: "\"Worker\","
+                - generic [ref=e940]: "\"navigator\","
+                - generic [ref=e941]: "\"location\","
+                - generic [ref=e942]: "\"document\","
+                - generic [ref=e943]: "\"localStorage\","
+                - generic [ref=e944]: "\"sessionStorage\","
+                - generic [ref=e945]: "\"indexedDB\","
+                - generic [ref=e946]: "\"cookie\","
+                - generic [ref=e947]: "]);"
+                - generic [ref=e948]: "private readonly providedGlobals: Record<PropertyKey, unknown>;"
+                - generic [ref=e949]: "private readonly pending = new Set<(reason: unknown) => void>();"
+                - generic [ref=e950]: private destroyed = false;
+                - generic [ref=e952]: "constructor(allowedAPIs: object = {}) {"
+                - generic [ref=e953]: "this.providedGlobals = {"
+                - generic [ref=e954]: "console: { log: console.log, warn: console.warn, error: console.error },"
+                - generic [ref=e955]: Math,
+                - generic [ref=e956]: Number,
+                - generic [ref=e957]: String,
+                - generic [ref=e958]: Boolean,
+                - generic [ref=e959]: Array,
+                - generic [ref=e960]: Object,
+                - generic [ref=e961]: JSON,
+                - generic [ref=e962]: Date,
+                - generic [ref=e963]: RegExp,
+                - generic [ref=e964]: Map,
+                - generic [ref=e965]: Set,
+                - generic [ref=e966]: WeakMap,
+                - generic [ref=e967]: WeakSet,
+                - generic [ref=e968]: Promise,
+                - generic [ref=e969]: Error,
+                - generic [ref=e970]: TypeError,
+                - generic [ref=e971]: RangeError,
+                - generic [ref=e972]: ReferenceError,
+                - generic [ref=e973]: SyntaxError,
+                - generic [ref=e974]: Symbol,
+                - generic [ref=e975]: Proxy,
+                - generic [ref=e976]: Reflect,
+                - generic [ref=e977]: parseInt,
+                - generic [ref=e978]: parseFloat,
+                - generic [ref=e979]: isNaN,
+                - generic [ref=e980]: isFinite,
+                - generic [ref=e981]: encodeURIComponent,
+                - generic [ref=e982]: decodeURIComponent,
+                - generic [ref=e983]: btoa,
+                - generic [ref=e984]: atob,
+                - generic [ref=e985]: structuredClone,
+                - generic [ref=e986]: ...allowedAPIs,
+                - generic [ref=e987]: "};"
+                - generic [ref=e988]: "}"
+                - generic [ref=e990]: "execute(code: string, timeout = 5000): Promise<unknown> {"
+                - generic [ref=e991]: "if (this.destroyed) {"
+                - generic [ref=e992]: return Promise.reject(new Error("ProxySandbox has been destroyed"));
+                - generic [ref=e993]: "}"
+                - generic [ref=e994]: "if (!Number.isFinite(timeout) || timeout < 0 || timeout > 2_147_483_647) {"
+                - generic [ref=e995]: return Promise.reject(new RangeError("Timeout must be between 0 and 2147483647 ms"));
+                - generic [ref=e996]: "}"
+                - generic [ref=e998]: "return new Promise((resolve, reject) => {"
+                - generic [ref=e999]: const timers = new Set<Timer>();
+                - generic [ref=e1000]: const deadline = performance.now() + timeout;
+                - generic [ref=e1002]: "const cleanup = (): boolean => {"
+                - generic [ref=e1003]: if (!this.pending.delete(cancel)) return false;
+                - generic [ref=e1004]: globalThis.clearTimeout(deadlineTimer);
+                - generic [ref=e1005]: for (const timer of timers) globalThis.clearTimeout(timer);
+                - generic [ref=e1006]: timers.clear();
+                - generic [ref=e1007]: return true;
+                - generic [ref=e1008]: "};"
+                - generic [ref=e1010]: "const cancel = (reason: unknown): void => {"
+                - generic [ref=e1011]: if (cleanup()) reject(reason);
+                - generic [ref=e1012]: "};"
+                - generic [ref=e1013]: "const onTimeout = (): void => cancel(new SandboxTimeoutError());"
+                - generic [ref=e1015]: "const finish = (settle: () => void): void => {"
+                - generic [ref=e1016]: "if (performance.now() >= deadline) {"
+                - generic [ref=e1017]: onTimeout();
+                - generic [ref=e1018]: "} else if (cleanup()) {"
+                - generic [ref=e1019]: settle();
+                - generic [ref=e1020]: "}"
+                - generic [ref=e1021]: "};"
+                - generic [ref=e1022]: "const reportError = (error: unknown): void => finish(() => reject(error));"
+                - generic [ref=e1024]: const deadlineTimer = globalThis.setTimeout(onTimeout, timeout);
+                - generic [ref=e1025]: this.pending.add(cancel);
+                - generic [ref=e1027]: "const globals: Record<PropertyKey, unknown> = {"
+                - generic [ref=e1028]: "setTimeout: ("
+                - generic [ref=e1029]: "callback: TimerCallback,"
+                - generic [ref=e1030]: delay = 0,
+                - generic [ref=e1031]: "...args: unknown[]"
+                - generic [ref=e1032]: "): Timer => {"
+                - generic [ref=e1033]: "if (typeof callback !== \"function\") {"
+                - generic [ref=e1034]: throw new TypeError("setTimeout requires a function");
+                - generic [ref=e1035]: "}"
+                - generic [ref=e1036]: "if (!this.pending.has(cancel)) {"
+                - generic [ref=e1037]: throw new Error("ProxySandbox execution has ended");
+                - generic [ref=e1038]: "}"
+                - generic [ref=e1040]: "const timer = globalThis.setTimeout(() => {"
+                - generic [ref=e1041]: if (!timers.delete(timer)) return;
+                - generic [ref=e1042]: "if (performance.now() >= deadline) {"
+                - generic [ref=e1043]: onTimeout();
+                - generic [ref=e1044]: return;
+                - generic [ref=e1045]: "}"
+                - generic [ref=e1046]: "try {"
+                - generic [ref=e1047]: const result = Reflect.apply(callback, scope, args);
+                - generic [ref=e1048]: void Promise.resolve(result).catch(reportError);
+                - generic [ref=e1049]: "} catch (error) {"
+                - generic [ref=e1050]: reportError(error);
+                - generic [ref=e1051]: "}"
+                - generic [ref=e1052]: "}, delay);"
+                - generic [ref=e1053]: timers.add(timer);
+                - generic [ref=e1054]: return timer;
+                - generic [ref=e1055]: "},"
+                - generic [ref=e1056]: "clearTimeout: (timer: Timer): void => {"
+                - generic [ref=e1057]: if (timers.delete(timer)) globalThis.clearTimeout(timer);
+                - generic [ref=e1058]: "},"
+                - generic [ref=e1059]: ...this.providedGlobals,
+                - generic [ref=e1060]: "};"
+                - generic [ref=e1062]: "const scope = new Proxy<Record<PropertyKey, unknown>>(Object.create(null), {"
+                - generic [ref=e1063]: "has: () => true,"
+                - generic [ref=e1064]: "get: (target, prop) => {"
+                - generic [ref=e1065]: if (prop === Symbol.unscopables) return undefined;
+                - generic [ref=e1066]: "if (this.BLOCKED.has(String(prop))) {"
+                - generic [ref=e1067]: "throw new ReferenceError(`\"${String(prop)}\" could not be used`);"
+                - generic [ref=e1068]: "}"
+                - generic [ref=e1069]: if (Object.hasOwn(target, prop)) return target[prop];
+                - generic [ref=e1070]: "return Object.hasOwn(globals, prop) ? globals[prop] : undefined;"
+                - generic [ref=e1071]: "},"
+                - generic [ref=e1072]: "});"
+                - generic [ref=e1074]: "try {"
+                - generic [ref=e1075]: "const fn = new Function(\"sandbox\", `with (sandbox) {\\n${code}\\n}`);"
+                - generic [ref=e1076]: "const value: unknown = fn.call(scope, scope);"
+                - generic [ref=e1077]: void Promise.resolve(value).then(
+                - generic [ref=e1078]: (result) => finish(() => resolve(result)),
+                - generic [ref=e1079]: reportError,
+                - generic [ref=e1080]: );
+                - generic [ref=e1081]: "} catch (error) {"
+                - generic [ref=e1082]: reportError(error);
+                - generic [ref=e1083]: "}"
+                - generic [ref=e1084]: "});"
+                - generic [ref=e1085]: "}"
+                - generic [ref=e1087]: "destroy(): void {"
+                - generic [ref=e1088]: this.destroyed = true;
+                - generic [ref=e1089]: const reason = new Error("ProxySandbox has been destroyed");
+                - generic [ref=e1090]: for (const cancel of this.pending) cancel(reason);
+                - generic [ref=e1091]: "}"
+                - generic [ref=e1092]: "}"
+            - button "展开全部 168 行" [ref=e1093]
+          - heading "H4 适用场景 跳转到 H4 标题" [level=4] [ref=e1096]:
+            - generic [ref=e1097]: H4
+            - generic [ref=e1098]: 适用场景
+            - link "跳转到 H4 标题" [ref=e1099]:
+              - /url: "#适用场景-2"
+          - paragraph [ref=e1102]: 适合需要减少全局变量冲突的可信子应用，以及希望给内部脚本提供约定运行上下文的工具。宿主仍需管理子应用的 DOM、事件和其他副作用。
+          - heading "H3 4. 沙箱快照 跳转到 H3 标题" [level=3] [ref=e1103]:
+            - generic [ref=e1104]: H3
+            - generic [ref=e1105]: 4. 沙箱快照
+            - link "跳转到 H3 标题" [ref=e1106]:
+              - /url: "#_4-沙箱快照"
+          - paragraph [ref=e1109]:
+            - text: 快照方案在子应用启动前记录
+            - code [ref=e1110]: window
+            - text: 自身属性及其描述符，在卸载时比较差异，尝试删除新增属性、恢复改过或删掉的属性。能否恢复取决于属性描述符，例如新增的不可配置属性无法删除。
+          - paragraph [ref=e1111]:
+            - text: 这是浅层回滚。即使属性描述符可以恢复，属性引用指向的对象也可能已经被修改，DOM 变更、事件监听器、定时器和网络请求也需要各自清理。两个子应用在同一个
+            - code [ref=e1112]: window
+            - text: 中交错运行时，一个应用的恢复动作可能覆盖另一个应用的修改。因此它更适合可信子应用串行挂载和卸载的场景。
+            - link "MDN 属性描述符" [ref=e1113]:
+              - /url: https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Object/getOwnPropertyDescriptor
+          - heading "H3 5. ShadowRealm 跳转到 H3 标题" [level=3] [ref=e1114]:
+            - generic [ref=e1115]: H3
+            - generic [ref=e1116]: 5. ShadowRealm
+            - link "跳转到 H3 标题" [ref=e1117]:
+              - /url: "#_5-shadowrealm"
+          - paragraph [ref=e1120]:
+            - text: ShadowRealm 是
+            - strong [ref=e1121]: TC39 Stage 2.7 提案
+            - text: 。每个 ShadowRealm 有自己的全局对象和 JavaScript 内置对象。
+            - code [ref=e1122]: evaluate()
+            - text: 同步执行代码，
+            - code [ref=e1123]: importValue()
+            - text: 异步取得另一个环境中的模块导出值。跨边界可传递原始值和包装后的可调用对象，普通对象不能直接传递。用包装后的函数提供宿主能力时，也需要明确该函数允许脚本访问什么。
+            - link "TC39 提案" [ref=e1124]:
+              - /url: https://github.com/tc39/proposal-shadowrealm
+            - text: ·
+            - link "提案说明" [ref=e1125]:
+              - /url: https://github.com/tc39/proposal-shadowrealm/blob/main/explainer.md
+          - paragraph [ref=e1126]: 它与宿主共享进程，调用同步代码时需要等待执行完成。当前适合在已明确支持该 API 的运行时做实验。
+          - heading "H4 提案用法 跳转到 H4 标题" [level=4] [ref=e1127]:
+            - generic [ref=e1128]: H4
+            - generic [ref=e1129]: 提案用法
+            - link "跳转到 H4 标题" [ref=e1130]:
+              - /url: "#提案用法"
+          - figure [ref=e1133]:
+            - generic [ref=e1134]:
+              - tablist "代码文件" [ref=e1135]:
+                - tab "shadowRealmSandbox.js" [selected] [ref=e1136]
+                - tab "my-module.js" [ref=e1138]
+              - button "复制 shadowRealmSandbox.js" [ref=e1140]
+            - generic [ref=e1141]:
+              - generic [ref=e1143]:
+                - generic [aria-hidden] [ref=e1144]:
+                  - generic [ref=e1145]: "1"
+                  - generic [ref=e1146]: "2"
+                  - generic [ref=e1147]: "3"
+                  - generic [ref=e1148]: "4"
+                  - generic [ref=e1149]: "5"
+                  - generic [ref=e1150]: "6"
+                  - generic [ref=e1151]: "7"
+                  - generic [ref=e1152]: "8"
+                  - generic [ref=e1153]: "9"
+                - code [ref=e1155]:
+                  - generic [ref=e1156]: "if (typeof ShadowRealm !== \"function\") {"
+                  - generic [ref=e1157]: throw new Error("This runtime does not support ShadowRealm");
+                  - generic [ref=e1158]: "}"
+                  - generic [ref=e1160]: const realm = new ShadowRealm();
+                  - generic [ref=e1161]: console.log(realm.evaluate("1 + 2 + 3")); // 6
+                  - generic [ref=e1163]: const getValue = await realm.importValue("./my-module.js", "getValue");
+                  - generic [ref=e1164]: console.log(getValue()); // 42
+              - button "折叠代码" [expanded] [ref=e1165]
+          - heading "H2 最小调用示例 跳转到 H2 标题" [level=2] [ref=e1168]:
+            - generic [ref=e1169]: H2
+            - generic [ref=e1170]: 最小调用示例
+            - link "跳转到 H2 标题" [ref=e1171]:
+              - /url: "#最小调用示例"
+          - paragraph [ref=e1174]:
+            - text: 下面用 Worker 执行一段已知的计算代码。
+            - code [ref=e1175]: IframeSandbox
+            - text: 和
+            - code [ref=e1176]: ProxySandbox
+            - text: 示例也使用同样的
+            - code [ref=e1177]: execute(code, timeout)
+            - text: 调用形式。
+          - figure "example.ts 复制代码" [ref=e1178]:
+            - generic [ref=e1179]:
+              - generic [ref=e1180]: example.ts
+              - button "复制代码" [ref=e1181]
+            - generic [ref=e1183]:
+              - generic [aria-hidden] [ref=e1184]:
+                - generic [ref=e1185]: "1"
+                - generic [ref=e1186]: "2"
+                - generic [ref=e1187]: "3"
+                - generic [ref=e1188]: "4"
+                - generic [ref=e1189]: "5"
+                - generic [ref=e1190]: "6"
+                - generic [ref=e1191]: "7"
+                - generic [ref=e1192]: "8"
+                - generic [ref=e1193]: "9"
+              - code [ref=e1195]:
+                - generic [ref=e1196]: "import { WebWorkerSandbox } from \"./webWorkerSandbox.js\";"
+                - generic [ref=e1198]: const sandbox = new WebWorkerSandbox();
+                - generic [ref=e1199]: "try {"
+                - generic [ref=e1200]: "const result = await sandbox.execute(\"return { total: 1 + 2 + 3 };\", 5_000);"
+                - generic [ref=e1201]: "console.log(result); // { total: 6 }"
+                - generic [ref=e1202]: "} finally {"
+                - generic [ref=e1203]: sandbox.destroy();
+                - generic [ref=e1204]: "}"
+            - button "折叠代码" [expanded] [ref=e1205]
+          - heading "H2 几种沙箱实现的对比 跳转到 H2 标题" [level=2] [ref=e1208]:
+            - generic [ref=e1209]: H2
+            - generic [ref=e1210]: 几种沙箱实现的对比
+            - link "跳转到 H2 标题" [ref=e1211]:
+              - /url: "#几种沙箱实现的对比"
+          - region "文章表格" [ref=e1214]:
+            - table [ref=e1215]:
+              - rowgroup [ref=e1216]:
+                - row [ref=e1217]:
+                  - columnheader "方案" [ref=e1218]
+                  - columnheader "DOM 访问" [ref=e1219]
+                  - columnheader "网络与存储" [ref=e1220]
+                  - columnheader "超时中止" [ref=e1221]
+                  - columnheader "返回方式" [ref=e1222]
+                  - columnheader "适用场景" [ref=e1223]
+              - rowgroup [ref=e1224]:
+                - row [ref=e1225]:
+                  - cell [ref=e1226]:
+                    - text: iframe +
+                    - code [ref=e1227]: sandbox="allow-scripts"
+                  - cell "可操作 iframe 自己的 DOM" [ref=e1228]
+                  - cell "不透明来源限制存储，网络需要单独约束" [ref=e1229]
+                  - cell "父页能调度清理时移除 iframe" [ref=e1230]
+                  - cell "异步消息" [ref=e1231]
+                  - cell "独立预览界面，按需隔离来源和权限" [ref=e1232]
+                - row [ref=e1233]:
+                  - cell "Worker" [ref=e1234]
+                  - cell "无法直接访问页面 DOM" [ref=e1235]
+                  - cell "保留 Worker 的网络与存储能力" [ref=e1236]
+                  - cell [ref=e1237]:
+                    - text: 主线程可调用
+                    - code [ref=e1238]: terminate()
+                  - cell "异步消息" [ref=e1239]
+                  - cell "可信的非 UI 计算、数据处理" [ref=e1240]
+                - row [ref=e1241]:
+                  - cell [ref=e1242]:
+                    - code [ref=e1243]: with
+                    - text: +
+                    - code [ref=e1244]: Proxy
+                  - cell "取决于传入的引用和能力" [ref=e1245]
+                  - cell "与宿主共享执行环境，代理限制部分入口" [ref=e1246]
+                  - cell "无法抢占宿主中的同步代码" [ref=e1247]
+                  - cell "同一线程执行，示例用 Promise 返回" [ref=e1248]
+                  - cell "可信子应用的作用域管理" [ref=e1249]
+                - row [ref=e1250]:
+                  - cell "沙箱快照" [ref=e1251]
+                  - cell "共享宿主 DOM" [ref=e1252]
+                  - cell "共享宿主的权限" [ref=e1253]
+                  - cell "无法抢占宿主中的同步代码" [ref=e1254]
+                  - cell "取决于应用本身的接口" [ref=e1255]
+                  - cell "可信子应用串行挂载与卸载" [ref=e1256]
+                - row [ref=e1257]:
+                  - cell "ShadowRealm（Stage 2.7）" [ref=e1258]
+                  - cell "宿主能力取决于运行时及显式暴露的接口" [ref=e1259]
+                  - cell "取决于运行时和宿主授予的能力" [ref=e1260]
+                  - cell "提案没有独立的终止 API" [ref=e1261]
+                  - cell [ref=e1262]:
+                    - code [ref=e1263]: evaluate()
+                    - text: 同步，
+                    - code [ref=e1264]: importValue()
+                    - text: 异步
+                  - cell "实验性语言级隔离" [ref=e1265]
+          - paragraph [ref=e1266]: 对高频任务，可以分别测量 iframe 或 Worker 的创建开销、脚本执行时间和消息复制开销。需要对不可信脚本执行硬性的 CPU 与内存配额时，应使用能强制实施这些配额的独立执行环境。
+        - region [ref=e1267]:
+          - generic [ref=e1268]:
+            - paragraph [ref=e1269]: Comments / Waline
+            - heading "评论" [level=2] [ref=e1270]
+        - navigation "相邻文章" [ref=e1273]:
+          - generic [ref=e1274]:
+            - generic [ref=e1275]: 上一篇
+            - generic [ref=e1278]: 已是最新
+          - link "下一篇 封装Axios 2026-06-05" [ref=e1279]:
+            - /url: /blog/wrap-axios
+            - generic [ref=e1280]: 下一篇
+            - generic [ref=e1283]:
+              - generic [ref=e1284]: 封装Axios
+              - generic [ref=e1285]: 2026-06-05
+      - navigation "文章目录" [ref=e1286]:
+        - paragraph [ref=e1287]: 文章目录
+        - list [ref=e1288]:
+          - listitem [ref=e1289]:
+            - link "沙箱作用" [ref=e1290]:
+              - /url: "#沙箱作用"
+          - listitem [ref=e1291]:
+            - link "沙箱实现方案" [ref=e1292]:
+              - /url: "#沙箱实现方案"
+          - listitem [ref=e1293]:
+            - link "示例公共代码" [ref=e1294]:
+              - /url: "#示例公共代码"
+          - listitem [ref=e1295]:
+            - link "1. iframe + sandbox 属性" [ref=e1296]:
+              - /url: "#_1-iframe-sandbox-属性"
+          - listitem [ref=e1297]:
+            - link "消息与超时" [ref=e1298]:
+              - /url: "#消息与超时"
+          - listitem [ref=e1299]:
+            - link "代码实现" [ref=e1300]:
+              - /url: "#代码实现"
+          - listitem [ref=e1301]:
+            - link "适用场景" [ref=e1302]:
+              - /url: "#适用场景"
+          - listitem [ref=e1303]:
+            - link "2. Web Worker" [ref=e1304]:
+              - /url: "#_2-web-worker"
+          - listitem [ref=e1305]:
+            - link "权限与超时" [ref=e1306]:
+              - /url: "#权限与超时"
+          - listitem [ref=e1307]:
+            - link "代码实现" [ref=e1308]:
+              - /url: "#代码实现-1"
+          - listitem [ref=e1309]:
+            - link "适用场景" [ref=e1310]:
+              - /url: "#适用场景-1"
+          - listitem [ref=e1311]:
+            - link "3. with + Proxy" [ref=e1312]:
+              - /url: "#_3-with-proxy"
+          - listitem [ref=e1313]:
+            - link "代码实现" [ref=e1314]:
+              - /url: "#代码实现-2"
+          - listitem [ref=e1315]:
+            - link "适用场景" [ref=e1316]:
+              - /url: "#适用场景-2"
+          - listitem [ref=e1317]:
+            - link "4. 沙箱快照" [ref=e1318]:
+              - /url: "#_4-沙箱快照"
+          - listitem [ref=e1319]:
+            - link "5. ShadowRealm" [ref=e1320]:
+              - /url: "#_5-shadowrealm"
+          - listitem [ref=e1321]:
+            - link "提案用法" [ref=e1322]:
+              - /url: "#提案用法"
+          - listitem [ref=e1323]:
+            - link "最小调用示例" [ref=e1324]:
+              - /url: "#最小调用示例"
+          - listitem [ref=e1325]:
+            - link "几种沙箱实现的对比" [ref=e1326]:
+              - /url: "#几种沙箱实现的对比"
+    - generic "页脚" [ref=e1327]:
+      - generic [ref=e1328]:
+        - generic [ref=e1329]:
+          - link "回到 ChankoBlog 首页顶部" [ref=e1330]:
+            - /url: "#"
+            - generic [ref=e1332]: ChankoBlog
+          - generic [ref=e1333]:
+            - paragraph: 记录清醒的片刻，收藏喜悦的酸涩。
+            - link "回到 ChankoBlog 首页顶部" [ref=e1334]:
+              - /url: "#"
+            - paragraph [aria-hidden]: 记录清醒的片刻，收藏喜悦的酸涩。
+        - generic [ref=e1335]:
+          - navigation "页脚导航" [ref=e1336]:
+            - link "首页" [ref=e1337]:
+              - /url: /
+            - link "文章" [ref=e1338]:
+              - /url: /blog
+            - link "归档" [ref=e1339]:
+              - /url: /archive
+            - link "项目" [ref=e1340]:
+              - /url: /projects
+            - link "友链" [ref=e1341]:
+              - /url: /friends
+            - link "关于" [ref=e1342]:
+              - /url: /about
+          - generic [ref=e1343]:
+            - navigation "订阅" [ref=e1344]:
+              - link "订阅中心" [ref=e1345]:
+                - /url: /subscribe
+              - link "RSS" [ref=e1346]:
+                - /url: /rss.xml
+              - link "Atom" [ref=e1347]:
+                - /url: /atom.xml
+              - link "JSON Feed" [ref=e1348]:
+                - /url: /feed.json
+              - link "OPML" [ref=e1349]:
+                - /url: /opml.xml
+            - paragraph [ref=e1350]: © 2026 ChankoBlog
+  - generic [ref=e1352]:
+    - generic [aria-hidden]:
+      - button:
+        - generic: 未授权

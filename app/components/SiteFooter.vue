@@ -18,7 +18,7 @@ const motionConfig = {
   rangeMaxY: 180,
   // 分块尺寸。越大越干净、性能越稳；越小越细腻但更容易脏。
   tileWidth: 34,
-  tileHeight: 28,
+  tileHeight: 29,
   // 鼠标横向速度到像素位移的倍率。
   speedMultiplier: 60,
   // 单个方块左右位移上限。
@@ -71,7 +71,7 @@ const {
           class="relative isolate grid min-h-42 content-end gap-(--space-3) overflow-hidden"
         >
           <p
-            class="pointer-events-none relative z-20 m-0 pr-(--space-12) text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg"
+            class="pointer-events-none relative z-20 m-0 pr-(--space-8) text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg"
           >
             {{ appConfig.footer.description }}
           </p>
@@ -89,7 +89,7 @@ const {
           </a>
           <p
             aria-hidden="true"
-            class="pointer-events-none absolute inset-x-0 bottom-0 z-20 m-0 pr-(--space-12) text-[22px] leading-[1.55] text-paper text-pretty [clip-path:circle(90px_at_calc(100%-58px)_calc(100%-58px))] max-[520px]:text-lg"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-20 m-0 pr-(--space-8) text-[22px] leading-[1.55] text-paper text-pretty [clip-path:circle(90px_at_calc(100%-58px)_calc(100%-58px))] max-[520px]:text-lg"
           >
             {{ appConfig.footer.description }}
           </p>

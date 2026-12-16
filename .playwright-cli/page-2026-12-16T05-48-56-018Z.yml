@@ -1,0 +1,233 @@
+- main [ref=e3]:
+  - generic "站点导航" [ref=e4]:
+    - link "ChankoBlog 首页" [ref=e5]:
+      - /url: /
+      - img "ChankoBlog" [ref=e6]
+    - navigation "主导航" [ref=e7]:
+      - link "首页" [ref=e8]:
+        - /url: /
+      - link "文章" [ref=e9]:
+        - /url: /blog
+      - link "归档" [ref=e10]:
+        - /url: /archive
+      - link "项目" [ref=e11]:
+        - /url: /projects
+      - link "友链" [ref=e12]:
+        - /url: /friends
+      - link "关于" [ref=e13]:
+        - /url: /about
+    - generic [ref=e14]:
+      - button "打开搜索" [ref=e15]
+      - radiogroup "主题模式" [ref=e20]:
+        - radio "明亮主题" [ref=e21]
+        - radio "暗色主题" [ref=e26]
+        - radio "跟随系统主题" [checked] [ref=e29]
+      - button "打开控制面板" [ref=e35]
+  - region [ref=e39]:
+    - complementary "文章列表状态" [ref=e40]:
+      - generic [ref=e41]:
+        - paragraph [ref=e42]: Writing Index
+        - paragraph [ref=e43]: "06"
+    - generic [ref=e45]:
+      - generic [ref=e46]:
+        - heading "文章" [level=1] [ref=e47]
+        - paragraph [ref=e48]: 所有文章按发布时间倒序排列，保留分类、标签和摘要，方便快速找到想读的内容。
+      - search "文章筛选" [ref=e49]:
+        - generic [ref=e50]:
+          - generic [ref=e51]:
+            - generic [ref=e52]:
+              - text: 关键词
+              - searchbox "关键词" [ref=e53]
+            - button "搜索文章" [ref=e54]
+          - generic [ref=e59]:
+            - generic [ref=e60]: 分类
+            - combobox "分类" [ref=e62]: 全部分类
+          - generic [ref=e63]:
+            - generic [ref=e64]: 标签
+            - combobox "标签" [ref=e66]: 全部标签
+          - generic [ref=e67]:
+            - generic [ref=e68]: 访问状态
+            - combobox "访问状态" [ref=e70]:
+              - generic [ref=e71]: 全部状态
+      - generic "文章列表" [ref=e72]:
+        - article [ref=e73]:
+          - link "阅读文章：JS沙箱隔离的深入浅出" [ref=e74]:
+            - /url: /blog/js-sandbox
+          - generic: "01"
+          - generic:
+            - generic:
+              - paragraph: 2026-12-10
+              - link "筛选分类：前端" [ref=e75]:
+                - /url: /blog?unlock=/blog/markdown-format-stress-test&category=%E5%89%8D%E7%AB%AF
+                - text: 前端
+            - heading "JS沙箱隔离的深入浅出" [level=2]
+            - paragraph: 本文对比 iframe + sandbox、Web Worker、with + Proxy、沙箱快照与 ShadowRealm，说明各方案的 DOM 访问范围、网络与存储权限、超时机制和代码信任要求，并给出 TypeScript 示例。
+            - list "文章标签":
+              - listitem:
+                - link "筛选标签：Micro Frontends" [ref=e76]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Micro+Frontends
+                  - text: Micro Frontends
+              - listitem:
+                - link "筛选标签：Sandbox" [ref=e77]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Sandbox
+                  - text: Sandbox
+              - listitem:
+                - link "筛选标签：JS/TS" [ref=e78]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=JS/TS
+                  - text: JS/TS
+          - generic [aria-hidden]: Read
+        - article [ref=e79]:
+          - link "阅读文章：封装Axios" [ref=e80]:
+            - /url: /blog/wrap-axios
+          - generic: "02"
+          - generic:
+            - generic:
+              - paragraph: 2026-06-05
+              - link "筛选分类：前端" [ref=e81]:
+                - /url: /blog?unlock=/blog/markdown-format-stress-test&category=%E5%89%8D%E7%AB%AF
+                - text: 前端
+            - heading "封装Axios" [level=2]
+            - paragraph: 本文详细介绍了为什么要封装 Axios，以及如何通过请求拦截器、响应拦截器、接口模块化和观察者模式构建高可维护性的前端请求架构。内容涵盖 Token 自动注入、统一错误处理、环境配置管理、Service Layer 设计以及请求层与 UI 层解耦实践，帮助开发者打造更加规范、可扩展的 Vue3 前端项目。
+            - list "文章标签":
+              - listitem:
+                - link "筛选标签：Axios" [ref=e82]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Axios
+                  - text: Axios
+              - listitem:
+                - link "筛选标签：Design Pattern" [ref=e83]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Design+Pattern
+                  - text: Design Pattern
+          - generic [aria-hidden]: Read
+        - article [ref=e84]:
+          - link "阅读文章：[LeetCode] 128. 最长连续序列" [ref=e85]:
+            - /url: /blog/leetcode-128-longest-consecutive-sequence
+          - generic: "03"
+          - generic:
+            - generic:
+              - paragraph: 2026-06-04
+              - link "筛选分类：算法" [ref=e86]:
+                - /url: /blog?unlock=/blog/markdown-format-stress-test&category=%E7%AE%97%E6%B3%95
+                - text: 算法
+            - heading "[LeetCode] 128. 最长连续序列" [level=2]
+            - paragraph: Letcode Hot 100 / 128.longest-consecutive-sequence，力扣热题100中经典问题最长连续序列解题思路。
+            - list "文章标签":
+              - listitem:
+                - link "筛选标签：LeetCode" [ref=e87]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=LeetCode
+                  - text: LeetCode
+              - listitem:
+                - link "筛选标签：Hot 100" [ref=e88]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Hot+100
+                  - text: Hot 100
+              - listitem:
+                - link "筛选标签：Hash Table" [ref=e89]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Hash+Table
+                  - text: Hash Table
+          - generic [aria-hidden]: Read
+        - article [ref=e90]:
+          - link "阅读文章：[LeetCode] 15. 三数之和" [ref=e91]:
+            - /url: /blog/leetcode-15-3sum
+          - generic: "04"
+          - generic:
+            - generic:
+              - paragraph: 2026-06-04
+              - link "筛选分类：算法" [ref=e92]:
+                - /url: /blog?unlock=/blog/markdown-format-stress-test&category=%E7%AE%97%E6%B3%95
+                - text: 算法
+            - heading "[LeetCode] 15. 三数之和" [level=2]
+            - paragraph: Letcode Hot 100 / 15.3Sum，力扣热题100中经典问题3数之和解题思路。
+            - list "文章标签":
+              - listitem:
+                - link "筛选标签：LeetCode" [ref=e93]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=LeetCode
+                  - text: LeetCode
+              - listitem:
+                - link "筛选标签：Hot 100" [ref=e94]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Hot+100
+                  - text: Hot 100
+              - listitem:
+                - link "筛选标签：Two Pointers" [ref=e95]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Two+Pointers
+                  - text: Two Pointers
+          - generic [aria-hidden]: Read
+        - article [ref=e96]:
+          - link "阅读文章：[LeetCode] 42. 接雨水" [ref=e97]:
+            - /url: /blog/leetcode-42-trapping-rain-water
+          - generic: "05"
+          - generic:
+            - generic:
+              - paragraph: 2026-06-04
+              - link "筛选分类：算法" [ref=e98]:
+                - /url: /blog?unlock=/blog/markdown-format-stress-test&category=%E7%AE%97%E6%B3%95
+                - text: 算法
+            - heading "[LeetCode] 42. 接雨水" [level=2]
+            - paragraph: Letcode Hot 100 / 42.trapping-rain-water，力扣热题100中经典问题接雨水解题思路。
+            - list "文章标签":
+              - listitem:
+                - link "筛选标签：LeetCode" [ref=e99]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=LeetCode
+                  - text: LeetCode
+              - listitem:
+                - link "筛选标签：Hot 100" [ref=e100]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Hot+100
+                  - text: Hot 100
+              - listitem:
+                - link "筛选标签：Two Pointers" [ref=e101]:
+                  - /url: /blog?unlock=/blog/markdown-format-stress-test&tag=Two+Pointers
+                  - text: Two Pointers
+          - generic [aria-hidden]: Read
+      - navigation "文章分页" [ref=e102]:
+        - generic [ref=e103]:
+          - paragraph [ref=e104]: 01-05 / 06
+          - list [ref=e105]:
+            - listitem [ref=e106]:
+              - button "01" [disabled]
+            - listitem [ref=e107]:
+              - button "02" [ref=e108]
+          - generic [ref=e109]:
+            - button "上一页" [disabled]
+            - button "下一页" [ref=e110]
+      - generic [ref=e113]:
+        - paragraph [ref=e114]: 灵光乍现，日常记录，技术分享，都在这里找到。
+        - list [ref=e115]:
+          - listitem [ref=e116]: 最新发布
+          - listitem [ref=e117]: 分类索引
+          - listitem [ref=e118]: 标签线索
+  - generic "页脚" [ref=e119]:
+    - generic [ref=e120]:
+      - generic [ref=e121]:
+        - link "回到 ChankoBlog 首页顶部" [ref=e122]:
+          - /url: "#"
+          - generic [ref=e124]: ChankoBlog
+        - generic [ref=e125]:
+          - paragraph: 记录清醒的片刻，收藏喜悦的酸涩。
+          - link "回到 ChankoBlog 首页顶部" [ref=e126]:
+            - /url: "#"
+          - paragraph [aria-hidden]: 记录清醒的片刻，收藏喜悦的酸涩。
+      - generic [ref=e127]:
+        - navigation "页脚导航" [ref=e128]:
+          - link "首页" [ref=e129]:
+            - /url: /
+          - link "文章" [ref=e130]:
+            - /url: /blog
+          - link "归档" [ref=e131]:
+            - /url: /archive
+          - link "项目" [ref=e132]:
+            - /url: /projects
+          - link "友链" [ref=e133]:
+            - /url: /friends
+          - link "关于" [ref=e134]:
+            - /url: /about
+        - generic [ref=e135]:
+          - navigation "订阅" [ref=e136]:
+            - link "订阅中心" [ref=e137]:
+              - /url: /subscribe
+            - link "RSS" [ref=e138]:
+              - /url: /rss.xml
+            - link "Atom" [ref=e139]:
+              - /url: /atom.xml
+            - link "JSON Feed" [ref=e140]:
+              - /url: /feed.json
+            - link "OPML" [ref=e141]:
+              - /url: /opml.xml
+          - paragraph [ref=e142]: © 2026 ChankoBlog

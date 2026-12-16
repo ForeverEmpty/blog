@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "./button.css";
+@import "./pointer.css";
 
 :root {
   --ink: oklch(0.17 0.01 95);
@@ -393,7 +394,17 @@ html.reader-mode [id] {
   margin-bottom: 0 !important;
 }
 
-[data-content-id] p {
+.article-inner {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+.article-inner > [data-content-body] {
+  max-width: none;
+}
+
+[data-content-id]:not(:where(.article-inner > [data-content-body])) p {
   max-width: 72ch;
 }
 
@@ -761,19 +772,10 @@ html.reader-mode .article-inner {
   gap: var(--space-6);
 }
 
-html.reader-mode .article-inner > header,
-html.reader-mode .article-inner > [data-content-id] {
-  max-width: none;
-}
-
 html.reader-mode .article-inner > header {
+  max-width: none;
   border-bottom: 1px solid var(--line);
   padding-bottom: var(--space-4);
-}
-
-html.reader-mode .article-inner > header > p,
-html.reader-mode .article-inner > header > div {
-  max-width: 980px;
 }
 
 html.reader-mode .article-toc {

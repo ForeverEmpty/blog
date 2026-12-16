@@ -1,0 +1,105 @@
+@media (any-hover: hover) and (any-pointer: fine) and (forced-colors: none) {
+  html {
+    --page-cursor: url('/cursors/ink-arrow.png') 2 2, auto;
+    --page-link-cursor: url('/cursors/ink-hand.png') 9 2, pointer;
+    --page-text-cursor: url('/cursors/ink-text.png') 12 12, text;
+    --page-wait-cursor: url('/cursors/ink-wait.png') 12 12, wait;
+    --page-progress-cursor: url('/cursors/ink-progress.png') 2 2, progress;
+    --page-crosshair-cursor: url('/cursors/ink-crosshair.png') 12 12, crosshair;
+    --page-resize-cursor: url('/cursors/ink-resize.png') 12 12, col-resize;
+    --page-grab-cursor: url('/cursors/ink-grab.png') 12 12, grab;
+    --page-grabbing-cursor: url('/cursors/ink-grabbing.png') 12 12, grabbing;
+    --page-help-cursor: url('/cursors/ink-help.png') 2 2, help;
+    --page-zoom-in-cursor: url('/cursors/ink-zoom-in.png') 9 9, zoom-in;
+    --page-zoom-out-cursor: url('/cursors/ink-zoom-out.png') 9 9, zoom-out;
+    --page-disabled-cursor: url('/cursors/ink-disabled.png') 12 12, not-allowed;
+    cursor: var(--page-cursor);
+  }
+
+  html[data-theme='dark'] {
+    --page-cursor: url('/cursors/paper-arrow.png') 2 2, auto;
+    --page-link-cursor: url('/cursors/paper-hand.png') 9 2, pointer;
+    --page-text-cursor: url('/cursors/paper-text.png') 12 12, text;
+    --page-wait-cursor: url('/cursors/paper-wait.png') 12 12, wait;
+    --page-progress-cursor: url('/cursors/paper-progress.png') 2 2, progress;
+    --page-crosshair-cursor: url('/cursors/paper-crosshair.png') 12 12, crosshair;
+    --page-resize-cursor: url('/cursors/paper-resize.png') 12 12, col-resize;
+    --page-grab-cursor: url('/cursors/paper-grab.png') 12 12, grab;
+    --page-grabbing-cursor: url('/cursors/paper-grabbing.png') 12 12, grabbing;
+    --page-help-cursor: url('/cursors/paper-help.png') 2 2, help;
+    --page-zoom-in-cursor: url('/cursors/paper-zoom-in.png') 9 9, zoom-in;
+    --page-zoom-out-cursor: url('/cursors/paper-zoom-out.png') 9 9, zoom-out;
+    --page-disabled-cursor: url('/cursors/paper-disabled.png') 12 12, not-allowed;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme='light']) {
+      --page-cursor: url('/cursors/paper-arrow.png') 2 2, auto;
+      --page-link-cursor: url('/cursors/paper-hand.png') 9 2, pointer;
+      --page-text-cursor: url('/cursors/paper-text.png') 12 12, text;
+      --page-wait-cursor: url('/cursors/paper-wait.png') 12 12, wait;
+      --page-progress-cursor: url('/cursors/paper-progress.png') 2 2, progress;
+      --page-crosshair-cursor: url('/cursors/paper-crosshair.png') 12 12, crosshair;
+      --page-resize-cursor: url('/cursors/paper-resize.png') 12 12, col-resize;
+      --page-grab-cursor: url('/cursors/paper-grab.png') 12 12, grab;
+      --page-grabbing-cursor: url('/cursors/paper-grabbing.png') 12 12, grabbing;
+      --page-help-cursor: url('/cursors/paper-help.png') 2 2, help;
+      --page-zoom-in-cursor: url('/cursors/paper-zoom-in.png') 9 9, zoom-in;
+      --page-zoom-out-cursor: url('/cursors/paper-zoom-out.png') 9 9, zoom-out;
+      --page-disabled-cursor: url('/cursors/paper-disabled.png') 12 12, not-allowed;
+    }
+  }
+
+  :where(
+    [data-content-body] :is(p, li, blockquote, pre, code),
+    textarea, input:not([type]), input:is([type='text'], [type='search'], [type='email'], [type='password'], [type='url'], [type='tel'], [type='number']),
+    [contenteditable]:not([contenteditable='false']), .cursor-text
+  ):not(:where(:disabled)) {
+    cursor: var(--page-text-cursor);
+  }
+
+  :where(
+    a:any-link, button, summary, .cursor-pointer,
+    input:is([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio']),
+    [role='button'], [role='tab'], [role='option']
+  ):not(:where(
+    :disabled, [aria-disabled='true'], .cursor-not-allowed,
+    .cursor-auto, .cursor-default, .cursor-text, .cursor-help,
+    .cursor-col-resize, .cursor-grab, .cursor-grabbing, .cursor-zoom-in, .cursor-zoom-out
+  )) {
+    cursor: var(--page-link-cursor);
+  }
+
+  :where(.cursor-crosshair) { cursor: var(--page-crosshair-cursor); }
+  :where(.cursor-col-resize) { cursor: var(--page-resize-cursor); }
+  :where(.cursor-grab) { cursor: var(--page-grab-cursor); }
+  :where(.cursor-grabbing) { cursor: var(--page-grabbing-cursor); }
+  :where(.cursor-help) { cursor: var(--page-help-cursor); }
+  :where(.cursor-zoom-in) { cursor: var(--page-zoom-in-cursor); }
+  :where(.cursor-zoom-out) { cursor: var(--page-zoom-out-cursor); }
+  :where(:disabled, [aria-disabled='true'], .cursor-not-allowed) { cursor: var(--page-disabled-cursor); }
+  :where(.cursor-progress) { cursor: var(--page-progress-cursor); }
+  :where([aria-busy='true'], .cursor-wait) { cursor: var(--page-wait-cursor); }
+
+  /* Browsers still block activation on disabled buttons that show a loading cursor. */
+  :where(button.app-button:disabled[aria-busy='true']) {
+    pointer-events: auto;
+  }
+}
+
+.page-click-mark {
+  position: fixed;
+  z-index: 100;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+  pointer-events: none;
+}
+
+.page-click-mark::after {
+  position: absolute;
+  inset: calc(50% - 2px);
+  background-color: var(--ink);
+  content: '';
+}

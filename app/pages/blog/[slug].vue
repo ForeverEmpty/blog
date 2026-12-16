@@ -396,22 +396,22 @@ onBeforeUnmount(() => {
       </aside>
 
       <div class="px-[clamp(var(--space-3),6vw,var(--space-12))] py-(--space-8) max-[760px]:px-(--space-2) max-[760px]:py-(--space-6)">
-        <div class="grid max-w-300 gap-(--space-8)">
+        <div class="article-inner grid gap-(--space-8)">
           <header class="grid gap-(--space-3)">
             <div class="h-11 w-36 animate-pulse bg-line" />
             <h1
               id="article-loading-title"
-              class="m-0 max-w-260 font-display text-[88px] font-normal leading-none tracking-normal text-ink max-[760px]:text-[56px]"
+              class="m-0 font-display text-[88px] font-normal leading-none tracking-normal text-ink max-[760px]:text-[56px]"
             >
               文章加载中
             </h1>
-            <div class="grid max-w-190 gap-(--space-1)" role="status">
+            <div class="grid gap-(--space-1)" role="status">
               <div class="h-5 w-full animate-pulse bg-line" />
               <div class="h-5 w-5/6 animate-pulse bg-line" />
             </div>
           </header>
 
-          <div class="grid max-w-190 gap-(--space-2) border-t border-line pt-(--space-6)">
+          <div class="grid gap-(--space-2) border-t border-line pt-(--space-6)">
             <div class="h-6 w-2/3 animate-pulse bg-line" />
             <div class="h-4 w-full animate-pulse bg-line" />
             <div class="h-4 w-11/12 animate-pulse bg-line" />
@@ -449,7 +449,7 @@ onBeforeUnmount(() => {
       </aside>
 
       <div class="px-[clamp(var(--space-3),6vw,var(--space-12))] py-(--space-8) max-[760px]:px-(--space-2) max-[760px]:py-(--space-6)">
-        <div class="grid max-w-230 gap-(--space-6)">
+        <div class="article-inner grid gap-(--space-6)">
           <div class="grid gap-(--space-3)">
             <p class="m-0 flex items-center gap-(--space-1) text-[13px] font-bold uppercase tracking-normal text-muted">
               <Icon name="lucide:file-question" mode="svg" class="h-4 w-4" aria-hidden="true" />
@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
             >
               文章暂时不可用
             </h1>
-            <p class="m-0 max-w-180 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
+            <p class="m-0 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
               {{ articleEmptyDescription }}
             </p>
           </div>
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
       />
 
       <div class="article-main px-[clamp(var(--space-3),6vw,var(--space-12))] py-(--space-8) max-[760px]:px-(--space-2) max-[760px]:py-(--space-6)">
-        <div class="article-inner grid max-w-300 gap-(--space-8)">
+        <div class="article-inner grid gap-(--space-8)">
           <header class="grid gap-(--space-3)">
             <div class="article-side-actions flex flex-wrap items-center gap-(--space-1)">
               <AppLinkButton
@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
               </AppButton>
             </div>
             <ArticleTitle id="article-title" :title="visibleArticle.title" />
-            <p class="m-0 max-w-190 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
+            <p class="m-0 text-[22px] leading-[1.55] text-muted text-pretty max-[520px]:text-lg">
               {{ visibleArticle.description }}
             </p>
           </header>
@@ -534,10 +534,10 @@ onBeforeUnmount(() => {
 
           <ContentBody :value="articleRenderValue" />
 
-          <ArticleComments :key="slug" class="article-comments" :slug="slug" />
+          <ArticleComments :key="slug" :slug="slug" />
 
           <nav
-            class="article-adjacent-nav grid max-w-190 grid-cols-2 border-y border-line"
+            class="article-adjacent-nav grid grid-cols-2 wrap-anywhere border-y border-line"
             aria-label="相邻文章"
           >
             <NuxtLink

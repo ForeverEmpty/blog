@@ -18,10 +18,11 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const frameRef = ref<HTMLDivElement | null>(null)
 const viewportRef = ref<HTMLDivElement | null>(null)
 const imageRef = ref<HTMLImageElement | null>(null)
 const zoom = ref(1)
-const windowSize = ref({ width: 1024, height: 768 })
+const frameSize = ref({ width: 0, height: 0 })
 const naturalSize = ref({ width: 0, height: 0 })
 const isDragging = ref(false)
 const suppressNextImageClick = ref(false)
@@ -46,55 +47,27 @@ const imageMeta = computed(() => {
 
   return `${naturalSize.value.width} x ${naturalSize.value.height}`
 })
-const maxPreviewSize = computed(() => ({
-  width: Math.max(280, Math.min(1120, windowSize.value.width * 0.94)),
-  height: Math.max(220, windowSize.value.height * 0.72)
-}))
+const imageAspectRatio = computed(() =>
+  naturalSize.value.height > 0 ? naturalSize.value.width / naturalSize.value.height : 4 / 3
+)
 const baseImageSize = computed(() => {
-  const naturalWidth = naturalSize.value.width
-  const naturalHeight = naturalSize.value.height
-  const viewportWidth = Math.max(1, maxPreviewSize.value.width)
-  const viewportHeight = Math.max(1, maxPreviewSize.value.height)
-
-  if (naturalWidth <= 0 || naturalHeight <= 0) {
-    return { width: viewportWidth, height: viewportHeight }
-  }
-
-  const fitRatio = Math.min(viewportWidth / naturalWidth, viewportHeight / naturalHeight)
-
-  return {
-    width: Math.max(1, naturalWidth * fitRatio),
-    height: Math.max(1, naturalHeight * fitRatio)
-  }
+  const { width, height } = frameSize.value
+  const ratio = imageAspectRatio.value
+  if (width <= height * ratio) return { width, height: width / ratio }
+  return { width: height * ratio, height }
 })
 const scaledImageSize = computed(() => ({
   width: baseImageSize.value.width * zoom.value,
   height: baseImageSize.value.height * zoom.value
 }))
-const previewFrameSize = computed(() => ({
-  width: Math.min(maxPreviewSize.value.width, Math.max(1, baseImageSize.value.width)),
-  height: Math.min(maxPreviewSize.value.height, Math.max(1, baseImageSize.value.height))
-}))
-const canDragPreview = computed(() =>
-  scaledImageSize.value.width > previewFrameSize.value.width + 1
-  || scaledImageSize.value.height > previewFrameSize.value.height + 1
-)
+const canDragPreview = computed(() => zoom.value > minZoom)
 const canvasStyle = computed(() => ({
   width: `${scaledImageSize.value.width}px`,
   height: `${scaledImageSize.value.height}px`
 }))
 const viewportStyle = computed(() => ({
-  width: `${previewFrameSize.value.width}px`,
-  height: `${previewFrameSize.value.height}px`
-}))
-const panelStyle = computed(() => ({
-  width: `${previewFrameSize.value.width}px`
-}))
-const imageStyle = computed(() => ({
-  width: `${scaledImageSize.value.width}px`,
-  height: `${scaledImageSize.value.height}px`,
-  left: '0px',
-  top: '0px'
+  width: `${baseImageSize.value.width}px`,
+  height: `${baseImageSize.value.height}px`
 }))
 const imageCursorClass = computed(() => {
   if (canDragPreview.value) {
@@ -106,14 +79,6 @@ const imageCursorClass = computed(() => {
 
 const clampZoom = (value: number) => Math.min(maxZoom, Math.max(minZoom, value))
 const clampRatio = (value: number) => Math.min(1, Math.max(0, value))
-const getScrollBounds = () => {
-  return {
-    minLeft: 0,
-    maxLeft: Math.max(0, scaledImageSize.value.width - previewFrameSize.value.width),
-    minTop: 0,
-    maxTop: Math.max(0, scaledImageSize.value.height - previewFrameSize.value.height)
-  }
-}
 const setViewportScroll = (left: number, top: number) => {
   const viewport = viewportRef.value
 
@@ -121,30 +86,8 @@ const setViewportScroll = (left: number, top: number) => {
     return
   }
 
-  const bounds = getScrollBounds()
-  viewport.scrollLeft = Math.min(bounds.maxLeft, Math.max(bounds.minLeft, left))
-  viewport.scrollTop = Math.min(bounds.maxTop, Math.max(bounds.minTop, top))
-}
-const centerImage = async () => {
-  const viewport = viewportRef.value
-
-  if (!viewport) {
-    return
-  }
-
-  await nextTick()
-  const bounds = getScrollBounds()
-  setViewportScroll(bounds.maxLeft / 2, bounds.maxTop / 2)
-}
-const updateWindowSize = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  windowSize.value = {
-    width: window.innerWidth,
-    height: window.innerHeight
-  }
+  viewport.scrollLeft = left
+  viewport.scrollTop = top
 }
 const updateNaturalSize = () => {
   const image = imageRef.value
@@ -156,24 +99,6 @@ const updateNaturalSize = () => {
   naturalSize.value = {
     width: image.naturalWidth,
     height: image.naturalHeight
-  }
-
-  if (props.open && zoom.value === minZoom) {
-    void centerImage()
-  }
-}
-const startViewportListeners = () => {
-  if (!import.meta.client) {
-    return
-  }
-
-  window.removeEventListener('resize', updateWindowSize)
-  updateWindowSize()
-  window.addEventListener('resize', updateWindowSize)
-}
-const stopViewportListeners = () => {
-  if (import.meta.client) {
-    window.removeEventListener('resize', updateWindowSize)
   }
 }
 const resetDragState = () => {
@@ -188,21 +113,29 @@ const resetDragState = () => {
   }
 }
 
-watch(() => props.open, open => {
-  if (!open) stopViewportListeners()
-})
+watch(frameRef, (frame, _, onCleanup) => {
+  if (!frame) return
 
-const preparePreview = async () => {
-  zoom.value = 1
-  startViewportListeners()
+  const observer = new ResizeObserver(([entry]) => {
+    if (!entry) return
+    const { width, height } = entry.contentRect
+    frameSize.value = { width, height }
+  })
+  observer.observe(frame)
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+const preparePreview = () => {
+  zoom.value = minZoom
+  resetDragState()
+  suppressNextImageClick.value = false
   updateNaturalSize()
-  await centerImage()
 }
 
 watch(
   () => props.src,
   () => {
-    zoom.value = 1
+    zoom.value = minZoom
     naturalSize.value = { width: 0, height: 0 }
   }
 )
@@ -218,7 +151,7 @@ const setZoomAtPoint = async (nextZoom: number, clientX?: number, clientY?: numb
   const viewport = viewportRef.value
   const image = imageRef.value
 
-  if (!viewport || !image || typeof clientX !== 'number' || typeof clientY !== 'number') {
+  if (!viewport?.clientWidth || !viewport.clientHeight || !image || typeof clientX !== 'number' || typeof clientY !== 'number') {
     zoom.value = normalizedZoom
     return
   }
@@ -269,9 +202,9 @@ const zoomIn = () => {
   void setZoomAtPoint(zoom.value + zoomStep, point?.clientX, point?.clientY)
 }
 
-const resetZoom = async () => {
+const resetZoom = () => {
   zoom.value = minZoom
-  await centerImage()
+  setViewportScroll(0, 0)
 }
 
 const handleWheel = (event: WheelEvent) => {
@@ -374,14 +307,9 @@ const handleKeydown = (event: KeyboardEvent) => {
 
   if (event.key === '0') {
     event.preventDefault()
-    void resetZoom()
+    resetZoom()
   }
 }
-
-onBeforeUnmount(() => {
-  stopViewportListeners()
-  resetDragState()
-})
 </script>
 
 <template>
@@ -392,85 +320,104 @@ onBeforeUnmount(() => {
     @opened="preparePreview"
     @keydown="handleKeydown"
   >
-        <section
-          class="dialog-panel grid max-h-[92vh] max-w-[calc(100vw-var(--space-4))] overflow-hidden border border-line bg-paper text-ink"
-          :style="panelStyle"
+    <section
+      class="image-zoom-panel dialog-panel flex max-w-full flex-col overflow-auto border border-line bg-paper text-ink"
+      :style="{ '--preview-aspect': imageAspectRatio }"
+    >
+      <header class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-(--space-2) border-b border-line">
+        <div class="grid min-w-0 gap-1">
+          <p class="m-0! text-[13px] font-bold uppercase tracking-normal text-muted">
+            Image Preview
+          </p>
+          <h2 class="m-0 truncate text-base font-bold">
+            {{ title || alt || '图片预览' }}
+          </h2>
+        </div>
+        <AppButton variant="icon" aria-label="关闭图片预览" @click="close">
+          <Icon
+            name="lucide:x"
+            mode="svg"
+            class="h-5 w-5"
+            aria-hidden="true"
+          />
+        </AppButton>
+      </header>
+
+      <figure class="m-0 flex min-h-0 flex-col bg-code-surface">
+        <div ref="frameRef" class="relative aspect-(--preview-aspect) max-h-[72dvh] min-h-0 w-full overflow-hidden">
+          <div
+            ref="viewportRef"
+            class="absolute inset-0 m-auto touch-none select-none"
+            :class="canDragPreview ? ['overflow-auto', imageCursorClass] : 'overflow-hidden'"
+            :style="viewportStyle"
+            @wheel="handleWheel"
+            @pointerdown="handlePointerDown"
+            @pointermove="handlePointerMove"
+            @pointerup="handlePointerEnd"
+            @pointercancel="handlePointerEnd"
+          >
+            <div class="relative" :style="canvasStyle">
+              <img
+                ref="imageRef"
+                :src="src"
+                :alt="alt"
+                class="absolute inset-0 m-0! block size-full max-w-none border-0! bg-paper object-contain"
+                :class="imageCursorClass"
+                draggable="false"
+                @click.stop="toggleZoom"
+                @dragstart.prevent
+                @load="updateNaturalSize"
+              >
+            </div>
+          </div>
+        </div>
+        <figcaption
+          v-if="title"
+          class="shrink-0 border-t border-line bg-paper px-(--space-2) py-(--space-1) text-sm leading-[1.6] text-muted"
         >
-          <header class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-(--space-2) border-b border-line p-(--space-2)">
-            <div class="grid min-w-0 gap-1">
-              <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
-                Image Preview
-              </p>
-              <h2 class="m-0 truncate text-base font-bold">
-                {{ title || alt || '图片预览' }}
-              </h2>
-            </div>
-            <AppButton variant="icon" aria-label="关闭图片预览" @click="close">
-              <Icon
-                name="lucide:x"
-                mode="svg"
-                class="h-5 w-5"
-                aria-hidden="true"
-              />
-            </AppButton>
-          </header>
+          <span class="line-clamp-2 wrap-anywhere text-pretty" :title="title">{{ title }}</span>
+        </figcaption>
+      </figure>
 
-          <figure class="grid min-h-0 bg-code-surface">
-            <div
-              ref="viewportRef"
-              class="max-w-full touch-none select-none justify-self-center overflow-auto bg-code-surface"
-              :class="canDragPreview ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''"
-              :style="viewportStyle"
-              @wheel="handleWheel"
-              @pointerdown="handlePointerDown"
-              @pointermove="handlePointerMove"
-              @pointerup="handlePointerEnd"
-              @pointercancel="handlePointerEnd"
-            >
-              <div class="relative" :style="canvasStyle">
-                <img
-                  ref="imageRef"
-                  :src="src"
-                  :alt="alt"
-                  class="absolute block max-w-none border border-line bg-paper object-contain"
-                  :class="imageCursorClass"
-                  :style="imageStyle"
-                  draggable="false"
-                  @click.stop="toggleZoom"
-                  @dragstart.prevent
-                  @load="updateNaturalSize"
-                >
-              </div>
-            </div>
-            <figcaption
-              v-if="title"
-              class="border-t border-line bg-paper px-(--space-2) py-(--space-1) text-sm leading-[1.6] text-muted text-pretty"
-            >
-              {{ title }}
-            </figcaption>
-          </figure>
-
-          <footer class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-(--space-2) border-t border-line bg-paper p-(--space-2) max-[560px]:grid-cols-1">
-            <div class="flex min-w-0 flex-wrap items-center gap-(--space-1)">
-              <span class="border border-line bg-code-surface px-(--space-1) py-1 font-mono text-[12px] font-bold leading-none text-ink">
-                {{ zoomPercent }}%
-              </span>
-              <span class="truncate font-mono text-[12px] font-bold uppercase tracking-normal text-muted">
-                {{ imageMeta }}
-              </span>
-            </div>
-            <div class="flex flex-wrap items-center justify-end gap-1 max-[560px]:justify-start">
-              <AppButton size="sm" variant="icon" aria-label="缩小图片" :disabled="zoom <= minZoom" @click="zoomOut">
-                <Icon name="lucide:minus" mode="svg" class="h-4 w-4" aria-hidden="true" />
-              </AppButton>
-              <AppButton size="sm" variant="icon" aria-label="重置图片缩放" :disabled="zoom === minZoom" @click="resetZoom">
-                <Icon name="lucide:rotate-ccw" mode="svg" class="h-4 w-4" aria-hidden="true" />
-              </AppButton>
-              <AppButton size="sm" variant="icon" aria-label="放大图片" :disabled="zoom >= maxZoom" @click="zoomIn">
-                <Icon name="lucide:plus" mode="svg" class="h-4 w-4" aria-hidden="true" />
-              </AppButton>
-            </div>
-          </footer>
-        </section>
+      <footer class="flex shrink-0 flex-wrap items-center justify-between gap-(--space-1) border-t border-line bg-paper">
+        <div class="flex min-w-0 flex-wrap items-center gap-(--space-1)">
+          <span class="border border-line bg-code-surface px-(--space-1) py-1 font-mono text-[12px] font-bold leading-none text-ink">
+            {{ zoomPercent }}%
+          </span>
+          <span class="truncate font-mono text-[12px] font-bold uppercase tracking-normal text-muted">
+            {{ imageMeta }}
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1">
+          <AppButton size="sm" variant="icon" aria-label="缩小图片" :disabled="zoom <= minZoom" @click="zoomOut">
+            <Icon name="lucide:minus" mode="svg" class="h-4 w-4" aria-hidden="true" />
+          </AppButton>
+          <AppButton size="sm" variant="icon" aria-label="重置图片缩放" :disabled="zoom === minZoom" @click="resetZoom">
+            <Icon name="lucide:rotate-ccw" mode="svg" class="h-4 w-4" aria-hidden="true" />
+          </AppButton>
+          <AppButton size="sm" variant="icon" aria-label="放大图片" :disabled="zoom >= maxZoom" @click="zoomIn">
+            <Icon name="lucide:plus" mode="svg" class="h-4 w-4" aria-hidden="true" />
+          </AppButton>
+        </div>
+      </footer>
+    </section>
   </AppDialog>
 </template>
+
+<style scoped>
+.image-zoom-panel {
+  width: min(calc(70rem + 2px), calc(72dvh * var(--preview-aspect) + 2px));
+  min-width: min(100%, 18.5rem);
+  max-height: calc(100dvh - 2 * var(--space-3));
+}
+
+.image-zoom-panel > :is(header, footer) {
+  padding: clamp(var(--space-1), 2dvh, var(--space-2));
+}
+
+@media (max-width: 640px) {
+  .image-zoom-panel {
+    max-height: calc(100dvh - 2 * var(--space-2));
+  }
+}
+</style>

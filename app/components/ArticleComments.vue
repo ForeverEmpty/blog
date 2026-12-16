@@ -133,7 +133,7 @@ watch([walineRoot, serverURL, () => props.slug, isWalineEnabled, nearViewport], 
 
 <template>
   <section
-    class="article-comments grid min-w-0 max-w-190 gap-(--space-4) border-y border-line py-(--space-4)"
+    class="article-comments grid min-w-0 gap-(--space-4) border-y border-line py-(--space-4)"
     aria-labelledby="article-comments-title"
   >
     <header class="grid gap-(--space-1)">
