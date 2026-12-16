@@ -1,6 +1,6 @@
 ---
 title: "JS沙箱隔离的深入浅出"
-description: "本文介绍前端 JS 沙箱隔离机制，先分析全局对象篡改、资源耗尽、信息窃取和 XSS 等风险，再详解 iframe + sandbox、Web Worker、Proxy + with、沙箱快照及 ShadowRealm 等实现方案，给出代码示例、逃逸风险与适用场景，并从隔离强度、性能、DOM 支持、同步执行和成熟度等维度对比选型。"
+description: "本文对比 iframe + sandbox、Web Worker、with + Proxy、沙箱快照与 ShadowRealm，说明各方案的 DOM 访问范围、网络与存储权限、超时机制和代码信任要求，并给出 TypeScript 示例。"
 date: 2026-12-10
 author: Chanko
 authorUrl: /about
@@ -16,65 +16,73 @@ tags:
   - JS/TS
 ---
 
-
-
-在前端，**JS沙箱（JavaScript Sandbox）** 是一种安全机制，用于隔离和限制代码的执行环境，防止不受信任的脚本访问或修改外部资源（如全局变量、DOM、本地存储等），从而避免安全风险或意外冲突。
+前端 **JS 沙箱（JavaScript Sandbox）** 用于限制脚本能访问的对象和能力。它常出现在两种场景中。一种是执行用户提交的代码，需要保护宿主页面和用户数据。另一种是运行可信的微前端子应用，需要减少全局变量冲突。选型前先确定代码的信任级别、它需要的权限，以及脚本失控时宿主能否中止它。
 
 ## 沙箱作用
 
-在一段外来的不受信任的脚本片段可能存在如下攻击：
+执行不可信脚本时，需要分别考虑以下风险。
 
-- **全局对象篡改：** 修改`Object.prototype`、重写`fetch`、劫持`XMLHttpRequest`
-- **无限循环/资源耗尽：** `while (true) {}`耗尽CPU，`new Array(10^9)`耗尽内存
-- **信息窃取：** 读取`document.cookie`、访问`localStorage`、探测内网服务
-- **XSS注入：** 通过`innerHTML`、`eval`等方式注入恶意脚本
-
-通过沙箱可以实现对如上攻击代码的隔离。
+- **全局对象篡改**：脚本可以修改 `Object.prototype` 或重写 `fetch`，影响宿主及其他脚本。
+- **资源耗尽**：无限循环会持续占用 CPU，反复分配并保留大量对象会消耗内存。
+- **敏感数据访问与外传**：脚本能读取哪些数据、能发出哪些请求，取决于执行环境获得的权限。
+- **结果处理中的 XSS**：即使脚本在隔离环境中执行，宿主把返回的字符串交给 `innerHTML` 时也可能引入 XSS。展示文本时用 `textContent`，展示 HTML 时按宿主的内容安全要求进行净化。
 
 ## 沙箱实现方案
 
-根据不同场景和隔离能力，有多种实现方案：
+### 示例公共代码
 
-### 1. iframe + sandbox属性
+把下面的文件与对应示例放在同一目录，通过支持 TypeScript 和模块 Worker 的构建工具从 HTTP(S) 页面运行。导入路径中的 `.js` 对应构建后的模块。`execute()` 接收 JavaScript 函数体字符串，用 `return` 返回结果，或返回一个 Promise。以下三个 `execute()` 示例默认在 5 秒后触发超时处理，能否中止执行取决于各方案的运行环境。
 
-iframe的`sandbox`属性是浏览器中最彻底的隔离。当带有sandbox属性时，会创一个独立的浏览器上下文，有独立的`window`、`document`、全局对象。
+```ts [sandboxShared.ts]
+export class SandboxTimeoutError extends Error {
+  constructor() {
+    super("Sandbox execution timed out");
+    this.name = "SandboxTimeoutError";
+  }
+}
 
-`sandbox`属性的可选值：
+export type ExecutionResponse =
+  | { ok: true; result: unknown }
+  | { ok: false; error: string };
 
-| 属性 | 作用 | 安全性 |
-| --- | --- | --- |
-| 无 | 禁止一切 | 最安全 |
-| allow-scripts | 允许JavaScript | 安全 |
-| allow-same-origin | 保留原始Origin | 危险 |
-| allow-forms | 提交表单 | 中等 |
-| allow-popups | 打开新窗口 | 中等 |
+export function isExecutionResponse(value: unknown): value is ExecutionResponse {
+  if (typeof value !== "object" || value === null || !("ok" in value)) {
+    return false;
+  }
+  if (value.ok === true) return Object.hasOwn(value, "result");
+  return value.ok === false && "error" in value && typeof value.error === "string";
+}
+```
+
+### 1. iframe + sandbox 属性
+
+iframe 中的页面有自己的 `window`、`document` 和全局对象。`sandbox` 属性在这个基础上施加额外限制。写成 `sandbox=""` 会启用所有限制，逐个添加配置项可以放开相应能力。
+
+| 配置项 | 效果 |
+| --- | --- |
+| 空 | 应用全部沙箱限制。页面仍可渲染，资源加载仍受浏览器和页面策略约束 |
+| `allow-scripts` | 允许 iframe 中的脚本执行 |
+| `allow-same-origin` | 保留文档原有的来源（origin） |
+| `allow-forms` | 允许提交表单 |
+| `allow-popups` | 允许打开弹窗，新页面通常会继承沙箱限制 |
 
 ::danger
-如果`allow-scripts`和`allow-same-origin`同时存在，此时iframe中的脚本可通过访问父页面`window`来获取父页面所有`<iframe>`，随后通过判断上下文来分辨是否为当前iframe，之后溢出自身sanbox属性即可完成沙箱逃逸。
-
-```js
-const parentDocument = window.parent.document;
-const selfIframe = Array.from(parentDocument.querySelectorAll('iframe'))
-  .find(node => node.contentWindow === window);
-
-selfIframe.removeAttribute('sandbox');
-selfIframe.contentWindow.location.reload();
-```
+嵌入内容与父页原本同源时，同时启用 `allow-scripts` 和 `allow-same-origin` 会让 iframe 中的脚本获得对父页 DOM 的同源访问权限，破坏隔离。执行用户代码时，只开启功能确实需要的权限。可以把执行页放在独立来源，并让该来源与主站凭据和存储分开。 [MDN iframe](https://developer.mozilla.org/zh-CN/docs/Web/HTML/Reference/Elements/iframe)
 ::
 
-虽iframe + sanbox属性隔强度最高，但同时也存在一部分缺点：
+只加 `allow-scripts` 时，iframe 使用不透明来源（opaque origin）。脚本可以操作 iframe 自己的 DOM，访问父页 DOM 和依赖来源的存储会受到限制。网络连接和资源加载要由执行页的 CSP 等机制另行约束，例如用 `connect-src` 管理连接，用 `img-src` 管理图片加载。 [MDN 同源策略](https://developer.mozilla.org/zh-CN/docs/Web/Security/Defenses/Same-origin_policy) · [MDN CSP](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Guides/CSP)
 
-- iframe的创建和销毁成本较高
-- 与父页面的通信仅可通过`postMessage`进行，无法像普通函数调用一样同步获取返回值，且需要对消息来源和消息格式验证
+#### 消息与超时
+
+- 父页向自己创建的 `iframe.contentWindow` 发送初始消息。由于接收方是不透明来源，`targetOrigin` 使用 `"*"`，这条消息只传任务源码和专用端口。iframe 通过 `event.source === parent` 检查发送窗口，之后通过 `MessagePort` 返回结果。宿主收到回包时再校验消息结构。面向已知且可指定来源的窗口时，发送方应指定准确的 `targetOrigin`。 [MDN postMessage](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/postMessage)
+- 回包使用结构化克隆。普通对象、数组等可以传输，函数和 DOM 节点会导致 `DataCloneError`，本例会把这个异常转为错误回包。 [MDN 结构化克隆](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API/Structured_clone_algorithm)
+- 超时处理依赖父页的定时器。回调运行后才会移除 iframe。父页事件循环被阻塞时，清理也会延迟，所以这个方案无法承诺在截止时间强制停止同步脚本。 [HTML 事件循环](https://html.spec.whatwg.org/multipage/webappapis.html#event-loops)
+- `srcdoc` 会继承父页的 CSP。示例中的内联脚本和 `new Function` 都可能被严格策略拦截。部署时可在独立执行页评估所需策略，让主站继续使用自己的 CSP。 [HTML 策略容器](https://html.spec.whatwg.org/multipage/browsers.html#policy-containers) · [MDN CSP](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Guides/CSP)
 
 #### 代码实现
 
-```ts [iframeSandBox.ts]
-import { SandboxTimeoutError } from "./sandboxTimeoutError.js";
-
-type ExecutionResponse =
-  | { ok: true; result: unknown }
-  | { ok: false; error: string };
+```ts [iframeSandbox.ts]
+import { isExecutionResponse, SandboxTimeoutError } from "./sandboxShared.js";
 
 const sandboxDocument = `<!doctype html>
 <script>
@@ -113,6 +121,7 @@ export class IframeSandbox {
     }
 
     return new Promise((resolve, reject) => {
+      const deadline = performance.now() + timeout;
       const iframe = document.createElement("iframe");
       iframe.sandbox.add("allow-scripts");
       iframe.style.display = "none";
@@ -145,20 +154,22 @@ export class IframeSandbox {
         }
       };
 
-      const timer = window.setTimeout(() => {
-        cancel(new SandboxTimeoutError());
-      }, timeout);
+      const onTimeout = (): void => cancel(new SandboxTimeoutError());
+      const timer = window.setTimeout(onTimeout, Math.max(0, deadline - performance.now()));
       this.pending.add(cancel);
 
-      port1.onmessage = ({ data }: MessageEvent<ExecutionResponse>) => {
-        if (!data.ok) {
+      port1.onmessage = ({ data }: MessageEvent<unknown>) => {
+        if (performance.now() >= deadline) {
+          onTimeout();
+        } else if (!isExecutionResponse(data)) {
+          cancel(new Error("Invalid iframe result"));
+        } else if (!data.ok) {
           cancel(new Error(data.error));
         } else if (cleanup()) {
           resolve(data.result);
         }
       };
-      port1.onmessageerror = () =>
-        cancel(new Error("Could not read iframe result"));
+      port1.onmessageerror = () => cancel(new Error("Could not read iframe result"));
 
       iframe.addEventListener("load", sendCode, { once: true });
       try {
@@ -185,23 +196,23 @@ export class IframeSandbox {
 
 #### 适用场景
 
-低代码平台的自定义脚本、代码预览平台、任何需要运行不可信第三方代码的场景。
+适合需要独立 DOM 的演示、代码预览或插件界面。面向用户提交的任意代码时，还要根据业务限制网络、存储和传入的数据，并单独评估资源耗尽风险。
 
 ### 2. Web Worker
 
-Web Worker天然提供了独立的线程环境，且没用`window`、`document`，因为该种隔离来自于浏览器，所有无法通过JS来绕过。
+Worker 有独立的执行线程和全局对象，无法直接访问页面的 `window`、`document` 或 DOM。主线程通过消息提交任务，Worker 异步回传结构化克隆结果。Worker 仍能使用浏览器提供的网络和存储 API，例如 `WebSocket` 和 `IndexedDB`。示例中的 API 黑名单和变量遮蔽只限制了少量常用入口。 [MDN Web Workers](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API/Using_web_workers)
 
-同样，Worker所实现的沙箱也存在部分缺点：
+#### 权限与超时
 
-- Worker内部无法操作DOM，意味着无法执行包含DOM操作的代码
-- 同样需要通过`postMessage`进行通讯，无法同步获取返回值
+- 页面可以用 CSP 的 `worker-src` 控制从哪里创建 Worker。对于示例中从 HTTP(S) 加载的模块 Worker，其执行策略由 Worker 脚本响应里的 CSP 决定。部署时分别检查页面和 Worker 脚本的策略。 [MDN Worker 构造器](https://developer.mozilla.org/en-US/docs/Web/API/Worker/Worker) · [MDN Worker 的 CSP](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers#content_security_policy)
+- 主线程可以在定时器触发后调用 `worker.terminate()`，即使 Worker 正在同步执行，也能从外部终止该 Worker。若主线程繁忙，发出终止指令的时间仍可能延后。 [MDN Worker.terminate()](https://developer.mozilla.org/en-US/docs/Web/API/Worker/terminate)
 
 #### 代码实现
 
 ::code-group
 ```ts [webWorkerSandbox.ts]
-import { SandboxTimeoutError } from "./sandboxTimeoutError.js";
-import type { WorkerExecutionRequest, WorkerExecutionResponse } from "./worker-sandbox.js";
+import { isExecutionResponse, SandboxTimeoutError } from "./sandboxShared.js";
+import type { WorkerExecutionRequest } from "./worker-sandbox.js";
 
 export class WebWorkerSandbox {
   private readonly pending = new Set<(reason: unknown) => void>();
@@ -250,9 +261,11 @@ export class WebWorkerSandbox {
       const timer = globalThis.setTimeout(onTimeout, Math.max(0, deadline - performance.now()));
       this.pending.add(cancel);
 
-      port1.onmessage = ({ data }: MessageEvent<WorkerExecutionResponse>) => {
+      port1.onmessage = ({ data }: MessageEvent<unknown>) => {
         if (performance.now() >= deadline) {
           onTimeout();
+        } else if (!isExecutionResponse(data)) {
+          cancel(new Error("Invalid Worker result"));
         } else if (!data.ok) {
           cancel(new Error(data.error));
         } else if (cleanup()) {
@@ -282,13 +295,11 @@ export class WebWorkerSandbox {
 }
 ```
 ```ts [worker-sandbox.ts]
+import type { ExecutionResponse } from "./sandboxShared.js";
+
 export interface WorkerExecutionRequest {
   code: string;
 }
-
-export type WorkerExecutionResponse =
-  | { ok: true; result: unknown }
-  | { ok: false; error: string };
 
 const blockedApis = ["importScripts", "fetch", "XMLHttpRequest"] as const;
 
@@ -309,7 +320,7 @@ async function execute({
 
   const respond = port.postMessage.bind(port);
   const reportError = (error: unknown): void => {
-    const response: WorkerExecutionResponse = {
+    const response: ExecutionResponse = {
       ok: false,
       error: describeError(error),
     };
@@ -328,7 +339,7 @@ async function execute({
     if (typeof data?.code !== "string")
       throw new TypeError("Worker requires source code");
     
-    // 限制部分API
+    // 只限制这些 API 的直接访问。
     for (const api of blockedApis) {
       Object.defineProperty(globalThis, api, {
         value: undefined,
@@ -343,9 +354,9 @@ async function execute({
       `"use strict";\n${data.code}`,
     );
 
-    //隔离self与globalThis
+    // 遮蔽这两个标识符，避免任务意外依赖 Worker 全局对象。
     const result: unknown = await run(undefined, undefined);
-    const response: WorkerExecutionResponse = { ok: true, result };
+    const response: ExecutionResponse = { ok: true, result };
     respond(response);
   } catch (error) {
     reportError(error);
@@ -358,30 +369,22 @@ globalThis.addEventListener("message", execute, { once: true });
 
 #### 适用场景
 
-用户提交的数据处理脚本、JSON 转换、公式计算等非 UI 逻辑的隔离执行。
+适合可信的 JSON 转换、公式计算等非 UI 任务，尤其是希望把计算移出主线程并能随时取消的场景。接收用户输入时，优先考虑用固定的 Worker 程序处理数据或受限表达式。接受任意 JavaScript 代码时，还需要单独设计来源隔离、网络和存储权限，以及资源上限。
 
 ### 3. with + Proxy
 
-如果代码为“可信可疑”的或不需要iframe的硬隔离时，Proxy + with是一个较为主流的选择。其核心思想为“给代码伪造一个全局对象”。
+`with` 会在名字解析时优先查询指定对象，`Proxy` 可以接管这次查询。下面的示例利用两者给可信脚本提供一组约定的全局变量，并把一部分写入留在当前执行的代理对象中。
 
 ::danger
-Proxy 沙箱的隔离强度**完全取决于代理规则的完备性**。已知逃逸路径包括：
-
-- `Symbol.unscopables` 绕过：如果 `with` 对象的 `Symbol.unscopables` 被设置为包含某个属性名，该属性会跳过 `with` 作用域，直接从外层作用域解析，从而访问到真实全局对象。修复方式是用 `Object.create(null)` 创建无原型的伪全局对象，并显式处理 `Symbol.unscopables`。
-
-- 原型链穿透：即使 `get` 陷阱拦截了直接属性访问，`Object.getPrototypeOf`、`constructor` 链仍可能帮助代码抵达真实构造函数。
-
-- `Function` 构造函数：如果用户代码能获取到未经代理的 Function，就可以通过 `Function('return this')()` 获取真实全局对象。
+代码与宿主在同一个环境中运行，示例还直接共享 `Object`、`Array` 等内置对象。代理能控制经由它的属性查询，脚本持有的共享引用仍然有效。**这段实现只适合可信代码的作用域管理。**
 ::
 
-该种方式虽然实现较为简单且执行效率高，但同样存在缺点：
-
-- 如果在实现上不够完善，极易发生逃逸，从而造成风险
+示例会用无原型对象保存局部变量，并显式处理影响 `with` 名字查找的 `Symbol.unscopables`。超时只能在主线程重新获得控制后被处理。`destroy()` 会拒绝正在等待的任务并清理示例注册的定时器，已经执行的副作用仍然存在。`with` 语句本身要求非严格模式，构造这段函数体还受宿主 CSP 对 `new Function` 的限制。 [MDN with](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Statements/with)
 
 #### 代码实现
 
 ```ts [proxySandbox.ts]
-import { SandboxTimeoutError } from "./sandboxTimeoutError.js";
+import { SandboxTimeoutError } from "./sandboxShared.js";
 
 type Timer = ReturnType<typeof globalThis.setTimeout>;
 type TimerCallback = (...args: unknown[]) => unknown;
@@ -404,12 +407,12 @@ export class ProxySandbox {
     "indexedDB",
     "cookie",
   ]);
-  private readonly safeGlobals: Record<PropertyKey, unknown>;
+  private readonly providedGlobals: Record<PropertyKey, unknown>;
   private readonly pending = new Set<(reason: unknown) => void>();
   private destroyed = false;
 
   constructor(allowedAPIs: object = {}) {
-    this.safeGlobals = {
+    this.providedGlobals = {
       console: { log: console.log, warn: console.warn, error: console.error },
       Math,
       Number,
@@ -515,7 +518,7 @@ export class ProxySandbox {
         clearTimeout: (timer: Timer): void => {
           if (timers.delete(timer)) globalThis.clearTimeout(timer);
         },
-        ...this.safeGlobals,
+        ...this.providedGlobals,
       };
 
       const scope = new Proxy<Record<PropertyKey, unknown>>(Object.create(null), {
@@ -553,50 +556,65 @@ export class ProxySandbox {
 
 #### 适用场景
 
-适合“半可信代码”，如来自内部的代码或为了隔离上下文的子应用。
+适合需要减少全局变量冲突的可信子应用，以及希望给内部脚本提供约定运行上下文的工具。宿主仍需管理子应用的 DOM、事件和其他副作用。
 
-### 沙箱快照
+### 4. 沙箱快照
 
-该种实现方式为Proxy沙箱的早期变体，具体的实现方式为：先记录使用`window`前的全量属性，在代码执行后，再逐一对比恢复。
+快照方案在子应用启动前记录 `window` 自身属性及其描述符，在卸载时比较差异，尝试删除新增属性、恢复改过或删掉的属性。能否恢复取决于属性描述符，例如新增的不可配置属性无法删除。
 
-在使用上，一方面全量遍历`window`性能开销大，另一方面，无法同步执行多段代码。
+这是浅层回滚。即使属性描述符可以恢复，属性引用指向的对象也可能已经被修改，DOM 变更、事件监听器、定时器和网络请求也需要各自清理。两个子应用在同一个 `window` 中交错运行时，一个应用的恢复动作可能覆盖另一个应用的修改。因此它更适合可信子应用串行挂载和卸载的场景。 [MDN 属性描述符](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Object/getOwnPropertyDescriptor)
 
-### ShadowRealm
+### 5. ShadowRealm
 
-ShadowRealm 是 TC39 提案（Stage 3），旨在为 JavaScript 提供语言级别的隔离执行环境。它创建一个独立的全局对象和内置对象集合，代码在同一进程中运行但无法访问外部作用域
+ShadowRealm 是 **TC39 Stage 2.7 提案**。每个 ShadowRealm 有自己的全局对象和 JavaScript 内置对象。`evaluate()` 同步执行代码，`importValue()` 异步取得另一个环境中的模块导出值。跨边界可传递原始值和包装后的可调用对象，普通对象不能直接传递。用包装后的函数提供宿主能力时，也需要明确该函数允许脚本访问什么。 [TC39 提案](https://github.com/tc39/proposal-shadowrealm) · [提案说明](https://github.com/tc39/proposal-shadowrealm/blob/main/explainer.md)
 
-#### 代码实现
+它与宿主共享进程，调用同步代码时需要等待执行完成。当前适合在已明确支持该 API 的运行时做实验。
 
-```ts [shadowRealmSandbox.ts]
-// ShadowRealm 基本用法（需要浏览器或运行时支持）
+#### 提案用法
+
+::code-group
+```js [shadowRealmSandbox.js]
+if (typeof ShadowRealm !== "function") {
+  throw new Error("This runtime does not support ShadowRealm");
+}
+
 const realm = new ShadowRealm();
+console.log(realm.evaluate("1 + 2 + 3")); // 6
 
-// 在隔离环境中执行代码
-const result = realm.evaluate('1 + 2 + 3');
-console.log(result); 
+const getValue = await realm.importValue("./my-module.js", "getValue");
+console.log(getValue()); // 42
+```
+```js [my-module.js]
+export function getValue() {
+  return 42;
+}
+```
+::
 
-// 导入模块
-const getValue = realm.importValue('./my-module.js', 'getValue');
-const value = await getValue();
+## 最小调用示例
+
+下面用 Worker 执行一段已知的计算代码。`IframeSandbox` 和 `ProxySandbox` 示例也使用同样的 `execute(code, timeout)` 调用形式。
+
+```ts [example.ts]
+import { WebWorkerSandbox } from "./webWorkerSandbox.js";
+
+const sandbox = new WebWorkerSandbox();
+try {
+  const result = await sandbox.execute("return { total: 1 + 2 + 3 };", 5_000);
+  console.log(result); // { total: 6 }
+} finally {
+  sandbox.destroy();
+}
 ```
 
 ## 几种沙箱实现的对比
 
-| 方案 | 隔离强度 | 性能开销 | DOM 支持 | 同步执行 | 成熟度 | 推荐场景 |
-| --- | --- | --- | --- | --- | --- | --- |
-| iframe + sandbox | 最强（浏览器级） | 高 | ✅ | 否（需 postMessage） |	 高 | 不可信第三方代码、代码沙盒 |
-| Web Worker | 强（线程级） | 中 | ❌ | 否 | 高 |	纯计算脚本、数据处理 |
-| Proxy + with | 中（依赖规则完备性） | 低 | ✅（通过代理） | ✅ |	高 |	半可信子应用、微前端 |
-| ShadowRealm |	强（realm 级） |	低（理论）| ❌（无 window） | ✅ | 低（Stage 3） | 未来替代方案，暂做储备 |
+| 方案 | DOM 访问 | 网络与存储 | 超时中止 | 返回方式 | 适用场景 |
+| --- | --- | --- | --- | --- | --- |
+| iframe + `sandbox="allow-scripts"` | 可操作 iframe 自己的 DOM | 不透明来源限制存储，网络需要单独约束 | 父页能调度清理时移除 iframe | 异步消息 | 独立预览界面，按需隔离来源和权限 |
+| Dedicated Worker | 无法直接访问页面 DOM | 保留 Worker 的网络与存储能力 | 主线程可调用 `terminate()` | 异步消息 | 可信的非 UI 计算、数据处理 |
+| `with` + `Proxy` | 取决于传入的引用和能力 | 与宿主共享执行环境，代理限制部分入口 | 无法抢占宿主中的同步代码 | 同一线程执行，示例用 Promise 返回 | 可信子应用的作用域管理 |
+| 沙箱快照 | 共享宿主 DOM | 共享宿主的权限 | 无法抢占宿主中的同步代码 | 取决于应用本身的接口 | 可信子应用串行挂载与卸载 |
+| ShadowRealm（Stage 2.7） | 宿主能力取决于运行时及显式暴露的接口 | 取决于运行时和宿主授予的能力 | 提案没有独立的终止 API | `evaluate()` 同步，`importValue()` 异步 | 实验性语言级隔离 |
 
-## 相关知识
-
-1. [\<iframe>：内嵌框架元素 - HTML（超文本标记语言） | MDN](https://developer.mozilla.org/zh-CN/docs/Web/HTML/Reference/Elements/iframe)
-
-2. [MessageChannel - Web API | MDN](https://developer.mozilla.org/zh-CN/docs/Web/API/MessageChannel)
-
-3. [Worker - Web API | MDN](https://developer.mozilla.org/zh-CN/docs/Web/API/Worker)
-
-4. [Proxy - JavaScript | MDN](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Proxy)
-
-5. [with - JavaScript | MDN](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Statements/with)
+对高频任务，可以分别测量 iframe 或 Worker 的创建开销、脚本执行时间和消息复制开销。需要对不可信脚本执行硬性的 CPU 与内存配额时，应使用能强制实施这些配额的独立执行环境。
