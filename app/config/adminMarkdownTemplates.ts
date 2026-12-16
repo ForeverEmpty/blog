@@ -87,8 +87,22 @@ export const adminMarkdownTemplates: MarkdownTemplateGroup[] = [
       {
         label: '悬浮提示',
         icon: 'lucide:message-circle',
-        content: ':text-tooltip[{selection}]{text="提示内容"}',
+        content: ':text-tooltip[{selection}]{text="**提示内容**"}',
         placeholder: '带提示的文字',
+        block: false
+      },
+      {
+        label: 'Markdown 悬浮提示',
+        icon: 'lucide:message-square-text',
+        content: '::text-tooltip{label="{selection}"}\n#content\n**提示内容**\n\n- 补充说明\n- 使用方式\n::\n',
+        placeholder: '带提示的文字',
+        block: true
+      },
+      {
+        label: '选中显示',
+        icon: 'lucide:scan-text',
+        content: ':spoiler-text[{selection}]',
+        placeholder: '隐藏的文字',
         block: false
       }
     ]

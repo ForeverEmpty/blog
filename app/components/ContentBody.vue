@@ -2,7 +2,7 @@
 import {
   LazyCodeGroup, LazyColorText, LazyContentMusic, LazyContentVideo, LazyDanger, LazyDocCallout, LazyLinkCard, LazyNormal,
   LazyProseCode, LazyProseH1, LazyProseH2, LazyProseH3, LazyProseH4, LazyProseH5, LazyProseH6,
-  LazyProseImg, LazyProsePre, LazyProseTable, LazySensitiveImage, LazySuccess, LazyTextTooltip, LazyTip, LazyWarning
+  LazyProseImg, LazyProsePre, LazyProseTable, LazySensitiveImage, LazySpoilerText, LazySuccess, LazyTextTooltip, LazyTip, LazyWarning
 } from '#components'
 
 defineProps<{
@@ -27,6 +27,7 @@ const contentComponents = {
   'doc-callout': LazyDocCallout,
   'link-card': LazyLinkCard,
   'sensitive-image': LazySensitiveImage,
+  'spoiler-text': LazySpoilerText,
   'text-tooltip': LazyTextTooltip,
   danger: LazyDanger,
   normal: LazyNormal,

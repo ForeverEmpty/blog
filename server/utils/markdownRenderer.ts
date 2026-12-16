@@ -1,5 +1,7 @@
 import { parseMarkdown, rehypeHighlight } from '@nuxtjs/mdc/runtime'
 import { fromHast } from 'minimark/hast'
+import { remarkAdjacentInlineComponents } from './inlineMarkdownComponents'
+import { renderTooltipMarkdown } from './tooltipMarkdown'
 
 type MarkdownFileOptions = {
   id: string
@@ -63,6 +65,11 @@ export const parseMarkdownBody = async (
         depth: 3,
         searchDepth: 3,
       },
+      remark: {
+        plugins: {
+          adjacentInlineComponents: { instance: remarkAdjacentInlineComponents },
+        },
+      },
       rehype: {
         plugins: {
           ...(trackSourceLines ? { previewSourceLines: { instance: markPreviewSourceLines(markdown) } } : {}),
@@ -80,6 +87,7 @@ export const parseMarkdownBody = async (
       fileOptions,
     },
   )
+  await renderTooltipMarkdown(parsed.body)
 
   return {
     parsed,

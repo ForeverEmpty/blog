@@ -15,7 +15,7 @@ const dialogPortal = inject(dialogPortalKey, null)
 </script>
 
 <template>
-  <TooltipProvider v-if="label" :delay-duration="delay">
+  <TooltipProvider v-if="label || $slots.content" :delay-duration="delay">
     <TooltipRoot>
       <TooltipTrigger as-child>
         <slot />
@@ -29,7 +29,7 @@ const dialogPortal = inject(dialogPortalKey, null)
           hide-when-detached
           class="app-tooltip z-60 overflow-y-auto border border-line bg-ink px-3 py-2 text-sm leading-relaxed text-paper wrap-anywhere"
         >
-          {{ label }}
+          <slot name="content">{{ label }}</slot>
         </TooltipContent>
       </TooltipPortal>
     </TooltipRoot>
