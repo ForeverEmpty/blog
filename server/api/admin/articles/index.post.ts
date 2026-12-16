@@ -4,7 +4,7 @@ import { parseArticleCoverInput } from '../../../utils/adminStorage'
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
 
-  if (!body?.title || typeof body.title !== 'string') {
+  if (typeof body?.title !== 'string' || !body.title.trim()) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Article title is required'
@@ -17,22 +17,20 @@ export default defineEventHandler(async (event) => {
   if (body.locked !== undefined && typeof body.locked !== 'boolean') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid lock state' })
   }
+  if (body.aiSummaryDisabled !== undefined && typeof body.aiSummaryDisabled !== 'boolean') {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid article AI summary setting' })
+  }
   assertSafeSlug(slug)
 
+  const forcePublish = body.forcePublish === true
+  const createOnly = body.previousSlug === null
   const previousSlug = typeof body.previousSlug === 'string' && body.previousSlug ? body.previousSlug : slug
   assertSafeSlug(previousSlug)
 
   const existing = await readArticle(previousSlug).catch(() => null)
 
-  if (previousSlug !== slug) {
-    const conflictingArticle = await readArticle(slug).catch(() => null)
-
-    if (conflictingArticle) {
-      throw createError({
-        statusCode: 409,
-        statusMessage: 'Article filename already exists'
-      })
-    }
+  if ((createOnly && existing) || (previousSlug !== slug && await findArticleSource(slug))) {
+    throw createError({ statusCode: 409, statusMessage: 'Article filename already exists' })
   }
 
   if (existing) {
@@ -41,11 +39,12 @@ export default defineEventHandler(async (event) => {
 
   const article = await saveArticle({
     ...body,
+    ...(forcePublish ? { workflowStatus: 'published', published: true, scheduledAt: '' } : {}),
     coverUrl,
     password,
     id: previousSlug,
     slug
-  })
+  }, { createOnly })
   invalidatePublicArticleCache(
     previousSlug === article.slug ? article.slug : [previousSlug, article.slug]
   )
@@ -62,6 +61,7 @@ export default defineEventHandler(async (event) => {
     { key: 'published', label: '发布状态' },
     { key: 'locked', label: '锁定' },
     { key: 'pinned', label: '置顶' },
+    { key: 'aiSummaryDisabled', label: '关闭 AI 总结' },
     { key: 'tags', label: '标签' },
     { key: 'markdown', label: '正文长度', format: formatAuditTextLength }
   ])
@@ -70,11 +70,13 @@ export default defineEventHandler(async (event) => {
   if (previousSlug !== article.slug) {
     await deleteArticleAutosave(previousSlug)
   }
+  const action = existing ? (previousSlug === article.slug ? 'article.update' : 'article.rename') : 'article.create'
+  const message = forcePublish ? '强制推送文章' : existing ? '更新文章' : '新增文章'
   await writeAdminLog({
-    action: existing ? (previousSlug === article.slug ? 'article.update' : 'article.rename') : 'article.create',
+    action: forcePublish ? 'article.publish.force' : action,
     targetType: 'article',
     targetId: article.slug,
-    message: appendAuditSummary(existing ? `更新文章：${article.title}` : `新增文章：${article.title}`, audit),
+    message: appendAuditSummary(`${message}：${article.title}`, audit),
     payload: withAuditPayload({
       title: article.title,
       workflowStatus: article.workflowStatus,

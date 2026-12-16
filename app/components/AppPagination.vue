@@ -5,6 +5,7 @@ const props = defineProps<{
   total: number
   pageSize: number
   label: string
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -36,16 +37,19 @@ const goToPage = (page: number) => {
 
 <template>
   <nav
-    class="grid border-y border-line"
+    :class="compact ? 'border-b border-line' : 'grid border-y border-line'"
     :aria-label="label"
   >
-    <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-(--space-2) px-(--space-2) py-(--space-2) max-[640px]:grid-cols-1">
-      <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
+    <div :class="compact
+      ? 'flex flex-wrap items-center justify-between gap-2'
+      : 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-(--space-2) px-(--space-2) py-(--space-2) max-[640px]:grid-cols-1'"
+    >
+      <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted" :aria-live="compact ? 'polite' : undefined">
         {{ rangeStart.toString().padStart(2, "0") }}-{{ rangeEnd.toString().padStart(2, "0") }}
         / {{ total.toString().padStart(2, "0") }}
       </p>
 
-      <ol class="m-0 flex list-none flex-wrap justify-center gap-(--space-1) p-0 max-[640px]:justify-start">
+      <ol v-if="!compact" class="m-0 flex list-none flex-wrap justify-center gap-(--space-1) p-0 max-[640px]:justify-start">
         <li
           v-for="item in pageItems"
           :key="item"
@@ -66,7 +70,9 @@ const goToPage = (page: number) => {
         <AppButton
           v-for="arrow in paginationArrows"
           :key="arrow.label"
-          class="w-11 px-0"
+          :class="compact ? '' : 'w-11 px-0'"
+          :size="compact ? 'sm' : 'md'"
+          :variant="compact ? 'icon' : 'outline'"
           :disabled="normalizedPage + arrow.offset < 1 || normalizedPage + arrow.offset > normalizedPageCount"
           :aria-label="arrow.label"
           @click="goToPage(normalizedPage + arrow.offset)"

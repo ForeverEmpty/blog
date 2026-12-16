@@ -40,6 +40,7 @@ type VersionRow = {
   published: boolean | number
   locked: boolean | number
   pinned: boolean | number
+  ai_summary_disabled: boolean | number | null
   views: number
   tags: string[] | string
   markdown: string
@@ -97,6 +98,7 @@ const toArticleBase = (row: VersionRow | AutosaveRow): AdminArticle => {
     published: workflowStatus === 'published',
     locked: Boolean(row.locked),
     pinned: Boolean(row.pinned),
+    aiSummaryDisabled: row.ai_summary_disabled == null ? undefined : Boolean(row.ai_summary_disabled),
     views: Math.max(0, Number(row.views) || 0),
     tags: parseTags(row.tags),
     markdown: row.markdown
@@ -127,6 +129,7 @@ const toAutosave = (row: AutosaveRow): AdminArticleAutosave => {
     published: workflowStatus === 'published',
     locked: Boolean(row.locked),
     pinned: Boolean(row.pinned),
+    aiSummaryDisabled: row.ai_summary_disabled == null ? undefined : Boolean(row.ai_summary_disabled),
     views: Math.max(0, Number(row.views) || 0),
     tags: parseTags(row.tags),
     markdown: row.markdown,
@@ -206,9 +209,9 @@ export const createArticleVersion = async (article: AdminArticle, action: string
   const result = await withAdminDatabase((client) => client.query<VersionRow>(
     `INSERT INTO article_versions (
        id, slug, title, description, date, scheduled_at, author, author_url, category,
-       workflow_status, published, locked, pinned, views, tags, markdown, action, cover_url
+       workflow_status, published, locked, pinned, views, tags, markdown, action, cover_url, ai_summary_disabled
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      RETURNING *`,
     [
       id,
@@ -228,7 +231,8 @@ export const createArticleVersion = async (article: AdminArticle, action: string
       JSON.stringify(article.tags),
       article.markdown,
       action,
-      article.coverUrl ?? ''
+      article.coverUrl ?? '',
+      article.aiSummaryDisabled ?? null
     ]
   ))
 
@@ -271,9 +275,9 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
   const result = await withAdminDatabase((client) => client.query<AutosaveRow>(
     `INSERT INTO article_autosaves (
        slug, title, description, date, scheduled_at, author, author_url, category,
-       workflow_status, published, locked, pinned, views, tags, markdown, cover_url
+       workflow_status, published, locked, pinned, views, tags, markdown, cover_url, ai_summary_disabled
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      ON CONFLICT (slug) DO UPDATE SET
        title = EXCLUDED.title,
        description = EXCLUDED.description,
@@ -287,6 +291,7 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
        published = EXCLUDED.published,
        locked = EXCLUDED.locked,
        pinned = EXCLUDED.pinned,
+       ai_summary_disabled = EXCLUDED.ai_summary_disabled,
        views = EXCLUDED.views,
        tags = EXCLUDED.tags,
        markdown = EXCLUDED.markdown,
@@ -308,7 +313,8 @@ export const saveArticleAutosave = async (article: AdminArticle) => {
       article.views,
       JSON.stringify(article.tags),
       article.markdown,
-      article.coverUrl ?? ''
+      article.coverUrl ?? '',
+      article.aiSummaryDisabled ?? null
     ]
   ))
 

@@ -40,6 +40,7 @@ const schema = (sqlite: boolean) => {
     published BOOLEAN NOT NULL,
     locked BOOLEAN NOT NULL,
     pinned BOOLEAN NOT NULL,
+    ai_summary_disabled BOOLEAN,
     views INTEGER NOT NULL DEFAULT 0,
     tags ${jsonType} NOT NULL DEFAULT '[]',
     markdown TEXT NOT NULL,
@@ -64,6 +65,7 @@ const schema = (sqlite: boolean) => {
     published BOOLEAN NOT NULL,
     locked BOOLEAN NOT NULL,
     pinned BOOLEAN NOT NULL,
+    ai_summary_disabled BOOLEAN,
     views INTEGER NOT NULL DEFAULT 0,
     tags ${jsonType} NOT NULL DEFAULT '[]',
     markdown TEXT NOT NULL,
@@ -120,6 +122,8 @@ export const withPostgresAdminDatabase = async <T>(run: (client: AdminDatabaseCl
         ALTER TABLE article_autosaves ADD COLUMN IF NOT EXISTS scheduled_at TEXT;
         ALTER TABLE article_versions ADD COLUMN IF NOT EXISTS cover_url TEXT;
         ALTER TABLE article_autosaves ADD COLUMN IF NOT EXISTS cover_url TEXT;
+        ALTER TABLE article_versions ADD COLUMN IF NOT EXISTS ai_summary_disabled BOOLEAN;
+        ALTER TABLE article_autosaves ADD COLUMN IF NOT EXISTS ai_summary_disabled BOOLEAN;
       `)
       postgresSchemaReady = true
     }
@@ -155,6 +159,9 @@ export const getSqliteAdminDatabase = async (): Promise<AdminDatabaseClient> => 
           const columns = database.prepare(`PRAGMA table_info(${table})`).all()
           if (!columns.some(column => column.name === 'cover_url')) {
             database.exec(`ALTER TABLE ${table} ADD COLUMN cover_url TEXT`)
+          }
+          if (!columns.some(column => column.name === 'ai_summary_disabled')) {
+            database.exec(`ALTER TABLE ${table} ADD COLUMN ai_summary_disabled BOOLEAN`)
           }
         }
         database.exec('COMMIT')

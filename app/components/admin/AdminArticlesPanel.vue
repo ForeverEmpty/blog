@@ -43,6 +43,7 @@ const emit = defineEmits<{
   selectArticleAutosave: [autosave: ManagedArticleAutosave]
   deleteArticleAutosave: [autosave: ManagedArticleAutosave]
   saveDraft: []
+  forcePublishDraft: []
   generateDescription: []
   applyGeneratedDescription: []
   discardGeneratedDescription: []
@@ -86,6 +87,7 @@ const confirmLock = () => {
 }
 onDeactivated(closeLockDialog)
 const draftPinned = defineModel<boolean>('draftPinned', { required: true })
+const draftAiSummaryDisabled = defineModel<boolean>('draftAiSummaryDisabled', { required: true })
 const draftMarkdown = defineModel<string>('draftMarkdown', { required: true })
 
 const articleCategoryOptions = computed(() => [{ value: 'all', label: '全部分类' }, ...toSelectOptions(props.articleCategories)])
@@ -1149,9 +1151,22 @@ onBeforeUnmount(() => {
             <input v-model="draftPinned" type="checkbox" class="accent-ink">
             置顶
           </label>
+          <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-line px-(--space-2) text-sm font-bold text-muted">
+            <input v-model="draftAiSummaryDisabled" type="checkbox" :disabled="props.saving" class="accent-ink">
+            关闭本篇 AI 总结
+          </label>
           <AppButton variant="solid" :loading="props.saving" @click="emit('saveDraft')">
             <Icon name="lucide:save" mode="svg" class="h-4 w-4" aria-hidden="true" />
             保存
+          </AppButton>
+          <AppButton
+            class="rounded-none"
+            :disabled="props.saving"
+            title="立即发布当前编辑内容，跳过发布前检查"
+            @click="emit('forcePublishDraft')"
+          >
+            <Icon name="lucide:rocket" mode="svg" class="h-4 w-4" aria-hidden="true" />
+            强制推送
           </AppButton>
           <span class="inline-flex min-h-11 items-center text-[13px] font-bold text-muted">
             {{ props.autosaveStatus }}

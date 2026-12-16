@@ -22,6 +22,7 @@ export type AdminArticle = {
   locked: boolean
   passwordId?: string
   pinned: boolean
+  aiSummaryDisabled?: boolean
   views: number
   tags: string[]
   markdown: string
@@ -380,6 +381,7 @@ export const parseArticleMarkdown = (raw: string, fallbackSlug: string): AdminAr
     locked: frontmatter.locked === true,
     passwordId: isArticlePasswordId(frontmatter.passwordId) ? frontmatter.passwordId : undefined,
     pinned: frontmatter.pinned === true,
+    aiSummaryDisabled: frontmatter.aiSummaryDisabled === true,
     views: typeof frontmatter.views === 'number' ? frontmatter.views : 0,
     tags: Array.isArray(frontmatter.tags) ? frontmatter.tags.map(String) : [],
     markdown: body
@@ -426,6 +428,7 @@ export const stringifyArticleMarkdown = (article: AdminArticle) => {
     `published: ${isArticleMarkedPublished(article.workflowStatus)}`,
     `locked: ${article.locked === true}`,
     `pinned: ${article.pinned === true}`,
+    ...(article.aiSummaryDisabled ? ['aiSummaryDisabled: true'] : []),
     ...(article.locked && article.passwordId ? [`passwordId: "${article.passwordId}"`] : []),
     'tags:'
   )
@@ -576,7 +579,10 @@ export const readArticle = async (slug: string) => {
   }
 }
 
-export const saveArticle = (payload: Partial<AdminArticle> & { title: string; password?: string | null }) => mutateArticle(async () => {
+export const saveArticle = (
+  payload: Partial<AdminArticle> & { title: string; password?: string | null },
+  { createOnly = false } = {}
+) => mutateArticle(async () => {
   const slug = payload.slug ? payload.slug : slugify(payload.title)
   const previousSlug = typeof payload.id === 'string' && payload.id ? payload.id : slug
   assertSafeSlug(previousSlug)
@@ -586,6 +592,10 @@ export const saveArticle = (payload: Partial<AdminArticle> & { title: string; pa
   }
 
   const existing = (await findArticleSource(previousSlug))?.article
+  if (createOnly && existing) {
+    throw createError({ statusCode: 409, statusMessage: 'Article filename already exists' })
+  }
+
   const locked = payload.locked ?? existing?.locked ?? false
   let passwordId: string | undefined
   if (locked && typeof payload.password === 'string') {
@@ -620,6 +630,7 @@ export const saveArticle = (payload: Partial<AdminArticle> & { title: string; pa
     locked,
     passwordId,
     pinned: payload.pinned === true,
+    aiSummaryDisabled: payload.aiSummaryDisabled ?? existing?.aiSummaryDisabled ?? false,
     views: Math.max(0, Number(payload.views ?? existing?.views ?? 0)),
     tags: Array.isArray(payload.tags) ? payload.tags.map(String) : [],
     markdown: payload.markdown || ''

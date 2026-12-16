@@ -54,6 +54,10 @@ export default defineEventHandler(async (event) => {
 
   const slug = getRouterParam(event, "slug") || "";
   const { raw, article } = await readReadableArticleSource(event, slug);
+  if (article.aiSummaryDisabled) {
+    throw createError({ statusCode: 404, statusMessage: "AI summary is disabled" });
+  }
+
   const contentHash = summaryHash(raw);
   const cacheKey = `${slug}/${contentHash}-${summaryHash(generationSettingsKey(settings))}`;
   const storage = useStorage("aiSummary");

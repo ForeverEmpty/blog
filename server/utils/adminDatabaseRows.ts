@@ -1,6 +1,6 @@
 const quoteIdentifier = (value: string) => `"${value.replaceAll('"', '""')}"`
 const jsonColumns = new Set(['payload', 'tags'])
-const booleanColumns = new Set(['published', 'locked', 'pinned'])
+const booleanColumns = new Set(['published', 'locked', 'pinned', 'ai_summary_disabled'])
 
 export const adminLogColumns = new Set(['id', 'action', 'target_type', 'target_id', 'message', 'payload', 'created_at'])
 export const articleVersionColumns = new Set([
@@ -18,6 +18,7 @@ export const articleVersionColumns = new Set([
   'published',
   'locked',
   'pinned',
+  'ai_summary_disabled',
   'views',
   'tags',
   'markdown',
@@ -38,6 +39,7 @@ export const articleAutosaveColumns = new Set([
   'published',
   'locked',
   'pinned',
+  'ai_summary_disabled',
   'views',
   'tags',
   'markdown',

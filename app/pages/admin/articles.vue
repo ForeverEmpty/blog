@@ -43,6 +43,7 @@ const {
   draftPassword,
   removePassword,
   draftPinned,
+  draftAiSummaryDisabled,
   draftWorkflowStatus,
   draftMarkdown,
   publishChecks,
@@ -56,6 +57,7 @@ const {
   createArticle,
   selectArticle,
   saveDraft,
+  forcePublishDraft,
   toggleArticleLock,
   toggleArticlePinned,
   setArticleWorkflowStatus,
@@ -98,6 +100,7 @@ watch([isActive, newArticleRequested, articlesLoaded], ([active, requested, load
     v-model:draft-password="draftPassword"
     v-model:remove-password="removePassword"
     v-model:draft-pinned="draftPinned"
+    v-model:draft-ai-summary-disabled="draftAiSummaryDisabled"
     v-model:draft-markdown="draftMarkdown"
     :managed-articles="managedArticles"
     :filtered-managed-articles="filteredManagedArticles"
@@ -128,6 +131,7 @@ watch([isActive, newArticleRequested, articlesLoaded], ([active, requested, load
     @select-article-autosave="selectArticleAutosave"
     @delete-article-autosave="deleteArticleAutosaveEntry"
     @save-draft="saveDraft"
+    @force-publish-draft="forcePublishDraft"
     @generate-description="generateDescription"
     @apply-generated-description="applyGeneratedDescription"
     @discard-generated-description="clearGeneratedDescription"

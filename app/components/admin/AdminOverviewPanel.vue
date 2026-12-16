@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AdminOverviewComments, AdminOverviewData, AdminStat, AdminVisitStats } from '~/types/admin'
+import { getAdminPanelPath } from '~/config/adminPanels'
 
 const props = defineProps<{
   stats: AdminStat[]
@@ -16,6 +17,30 @@ const props = defineProps<{
 const emit = defineEmits<{
   refreshVisits: []
 }>()
+
+const previewSize = 3
+const visitSections = [
+  { key: 'recentArticles', id: 'visit-recent-title', title: '最近被访问', empty: '暂无最近访问记录。' },
+  { key: 'topArticles', id: 'visit-top-title', title: '热门文章', empty: '暂无访问数据。' },
+  { key: 'quietArticles', id: 'visit-quiet-title', title: '低访问公开文章', empty: '暂无零访问公开文章。' }
+] as const
+const visitPages = reactive({ recentArticles: 1, topArticles: 1, quietArticles: 1 })
+const visitPreviews = computed(() => visitSections.map((section) => {
+  const items = props.visitStats[section.key]
+  const pageCount = Math.max(1, Math.ceil(items.length / previewSize))
+  const page = Math.min(visitPages[section.key], pageCount)
+  const start = (page - 1) * previewSize
+
+  return { ...section, items: items.slice(start, start + previewSize), total: items.length, page, pageCount }
+}))
+
+watch(() => props.visitStats, () => {
+  for (const { key } of visitSections) visitPages[key] = 1
+})
+
+const latestArticles = computed(() => props.latestArticles.slice(0, previewSize))
+const latestProjects = computed(() => props.latestProjects.slice(0, previewSize))
+const latestComments = computed(() => props.latestComments.slice(0, previewSize))
 
 const formatNumber = (value: number) => Math.max(0, Number(value) || 0).toLocaleString('zh-CN')
 const formatPercent = (value: number) => `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`
@@ -360,108 +385,95 @@ const visitCards = computed(() => [
           </p>
         </section>
 
-        <section class="col-span-4 grid min-w-0 content-start gap-(--space-2) max-[1120px]:col-span-full" aria-labelledby="visit-recent-title">
+        <section
+          v-for="visit in visitPreviews"
+          :key="visit.key"
+          class="grid min-w-0 content-start gap-(--space-2) max-[1120px]:col-span-full"
+          :class="visit.key === 'topArticles' ? 'col-span-8' : 'col-span-4'"
+          :aria-labelledby="visit.id"
+        >
           <div class="flex items-baseline justify-between gap-(--space-2) border-b border-line pb-(--space-1)">
-            <h3 id="visit-recent-title" class="m-0 text-base font-bold text-ink">
-              最近被访问
+            <h3 :id="visit.id" class="m-0 text-base font-bold text-ink">
+              {{ visit.title }}
             </h3>
-            <p class="m-0 text-[12px] font-bold uppercase tracking-normal text-muted">
-              Updated
+            <p v-if="visit.key === 'topArticles' && visit.total > 0" class="m-0 text-[12px] font-bold uppercase tracking-normal text-muted">
+              Top {{ visit.total }}
             </p>
           </div>
           <article
-            v-for="article in props.visitStats.recentArticles"
+            v-for="article in visit.items"
             :key="article.slug"
-            class="grid grid-cols-[minmax(0,1fr)_auto] gap-(--space-2) border-b border-line py-(--space-1)"
+            class="grid border-b border-line py-(--space-1)"
+            :class="visit.key === 'recentArticles' ? 'grid-cols-[minmax(0,1fr)_auto] gap-(--space-2)' : 'gap-1'"
           >
-            <div class="min-w-0">
-              <NuxtLink :to="`/blog/${article.slug}`" class="block truncate text-sm font-bold text-ink underline-offset-4 hover:underline">
-                {{ article.title }}
-              </NuxtLink>
-              <p class="m-0 truncate text-[12px] text-muted">
-                {{ article.category }} / {{ formatTime(article.updatedAt) }}
+            <template v-if="visit.key === 'recentArticles'">
+              <div class="min-w-0">
+                <NuxtLink :to="`/blog/${article.slug}`" class="block truncate text-sm font-bold text-ink underline-offset-4 hover:underline">
+                  {{ article.title }}
+                </NuxtLink>
+                <p class="m-0 truncate text-[12px] text-muted">
+                  {{ article.category }} / {{ formatTime(article.updatedAt) }}
+                </p>
+              </div>
+              <p class="m-0 text-sm font-bold text-ink">
+                {{ formatNumber(article.views) }}
               </p>
-            </div>
-            <p class="m-0 text-sm font-bold text-ink">
-              {{ formatNumber(article.views) }}
-            </p>
-          </article>
-          <p v-if="props.visitStats.recentArticles.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
-            暂无最近访问记录。
-          </p>
-        </section>
-        <section class="col-span-8 grid min-w-0 content-start gap-(--space-2) max-[1120px]:col-span-full" aria-labelledby="visit-top-title">
-          <div class="flex items-baseline justify-between gap-(--space-2) border-b border-line pb-(--space-1)">
-            <h3 id="visit-top-title" class="m-0 text-base font-bold text-ink">
-              热门文章
-            </h3>
-            <p class="m-0 text-[12px] font-bold uppercase tracking-normal text-muted">
-              Top {{ props.visitStats.topArticles.length }}
-            </p>
-          </div>
-          <article
-            v-for="article in props.visitStats.topArticles"
-            :key="article.slug"
-            class="grid gap-1 border-b border-line py-(--space-1)"
-          >
-            <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-(--space-2)">
+            </template>
+            <template v-else-if="visit.key === 'topArticles'">
+              <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-(--space-2)">
+                <NuxtLink :to="`/blog/${article.slug}`" class="truncate text-sm font-bold text-ink underline-offset-4 hover:underline">
+                  {{ article.title }}
+                </NuxtLink>
+                <span class="text-sm font-bold text-ink">{{ formatNumber(article.views) }}</span>
+              </div>
+              <div class="h-2 border border-line bg-paper">
+                <div class="h-full bg-ink" :style="{ width: `${Math.max(2, Math.round((article.views / maxTopViews) * 100))}%` }" />
+              </div>
+              <p class="m-0 truncate text-[12px] leading-[1.5] text-muted">
+                {{ article.category }} / 占比 {{ formatPercent(article.share) }} / 7 日 {{ formatNumber(article.last7Days) }}
+              </p>
+            </template>
+            <template v-else>
               <NuxtLink :to="`/blog/${article.slug}`" class="truncate text-sm font-bold text-ink underline-offset-4 hover:underline">
                 {{ article.title }}
               </NuxtLink>
-              <span class="text-sm font-bold text-ink">{{ formatNumber(article.views) }}</span>
-            </div>
-            <div class="h-2 border border-line bg-paper">
-              <div class="h-full bg-ink" :style="{ width: `${Math.max(2, Math.round((article.views / maxTopViews) * 100))}%` }" />
-            </div>
-            <p class="m-0 text-[12px] leading-[1.5] text-muted">
-              {{ article.category }} / 占比 {{ formatPercent(article.share) }} / 7 日 {{ formatNumber(article.last7Days) }}
-            </p>
+              <p class="m-0 truncate text-[12px] text-muted">
+                {{ article.category }} / {{ article.locked ? '锁定' : '公开' }} / {{ article.pinned ? '置顶' : '普通' }}
+              </p>
+            </template>
           </article>
-          <p v-if="props.visitStats.topArticles.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
-            暂无访问数据。
+          <p v-if="visit.total === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
+            {{ visit.empty }}
           </p>
-        </section>
-
-        <section class="col-span-4 grid min-w-0 content-start gap-(--space-2) max-[1120px]:col-span-full" aria-labelledby="visit-quiet-title">
-          <div class="flex items-baseline justify-between gap-(--space-2) border-b border-line pb-(--space-1)">
-            <h3 id="visit-quiet-title" class="m-0 text-base font-bold text-ink">
-              低访问公开文章
-            </h3>
-            <p class="m-0 text-[12px] font-bold uppercase tracking-normal text-muted">
-              Empty
-            </p>
-          </div>
-          <article
-            v-for="article in props.visitStats.quietArticles"
-            :key="article.slug"
-            class="grid gap-1 border-b border-line py-(--space-1)"
-          >
-            <NuxtLink :to="`/blog/${article.slug}`" class="truncate text-sm font-bold text-ink underline-offset-4 hover:underline">
-              {{ article.title }}
-            </NuxtLink>
-            <p class="m-0 text-[12px] text-muted">
-              {{ article.category }} / {{ article.locked ? '锁定' : '公开' }} / {{ article.pinned ? '置顶' : '普通' }}
-            </p>
-          </article>
-          <p v-if="props.visitStats.quietArticles.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
-            暂无零访问公开文章。
-          </p>
+          <AppPagination
+            v-if="visit.pageCount > 1"
+            :page="visit.page"
+            :page-count="visit.pageCount"
+            :total="visit.total"
+            :page-size="previewSize"
+            :label="`${visit.title}分页`"
+            compact
+            @change="visitPages[visit.key] = $event"
+          />
         </section>
       </div>
     </section>
 
     <div class="grid grid-cols-3 gap-(--space-4) max-[1120px]:grid-cols-1">
       <section class="grid content-start border-t border-line" aria-labelledby="latest-articles-title">
-        <div class="grid gap-1 border-b border-line py-(--space-2)">
-          <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
-            Articles
-          </p>
-          <h2 id="latest-articles-title" class="m-0 font-display text-[40px] font-normal leading-none max-[520px]:text-[32px]">
-            最新文章
-          </h2>
+        <div class="flex flex-wrap items-end justify-between gap-(--space-1) border-b border-line py-(--space-2)">
+          <div class="grid gap-1">
+            <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
+              Articles
+            </p>
+            <h2 id="latest-articles-title" class="m-0 font-display text-[40px] font-normal leading-none max-[520px]:text-[32px]">
+              最新文章
+            </h2>
+          </div>
+          <AppLinkButton :href="getAdminPanelPath('articles')" variant="text" size="sm">管理文章</AppLinkButton>
         </div>
         <article
-          v-for="article in props.latestArticles"
+          v-for="article in latestArticles"
           :key="article.id"
           class="grid gap-1 border-b border-line py-(--space-2)"
         >
@@ -475,22 +487,25 @@ const visitCards = computed(() => [
             {{ article.description }}
           </p>
         </article>
-        <p v-if="props.latestArticles.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
+        <p v-if="latestArticles.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
           暂无文章。
         </p>
       </section>
 
       <section class="grid content-start border-t border-line" aria-labelledby="latest-projects-title">
-        <div class="grid gap-1 border-b border-line py-(--space-2)">
-          <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
-            Projects
-          </p>
-          <h2 id="latest-projects-title" class="m-0 font-display text-[40px] font-normal leading-none max-[520px]:text-[32px]">
-            最新项目
-          </h2>
+        <div class="flex flex-wrap items-end justify-between gap-(--space-1) border-b border-line py-(--space-2)">
+          <div class="grid gap-1">
+            <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
+              Projects
+            </p>
+            <h2 id="latest-projects-title" class="m-0 font-display text-[40px] font-normal leading-none max-[520px]:text-[32px]">
+              最新项目
+            </h2>
+          </div>
+          <AppLinkButton :href="getAdminPanelPath('projects')" variant="text" size="sm">管理项目</AppLinkButton>
         </div>
         <article
-          v-for="project in props.latestProjects"
+          v-for="project in latestProjects"
           :key="project.id"
           class="grid gap-1 border-b border-line py-(--space-2)"
         >
@@ -504,19 +519,22 @@ const visitCards = computed(() => [
             {{ project.description }}
           </p>
         </article>
-        <p v-if="props.latestProjects.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
+        <p v-if="latestProjects.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
           暂无项目。
         </p>
       </section>
 
       <section class="grid content-start border-t border-line" aria-labelledby="latest-comments-title">
-        <div class="grid gap-1 border-b border-line py-(--space-2)">
-          <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
-            Comments
-          </p>
-          <h2 id="latest-comments-title" class="m-0 font-display text-[40px] font-normal leading-none max-[520px]:text-[32px]">
-            最新评论
-          </h2>
+        <div class="flex flex-wrap items-end justify-between gap-(--space-1) border-b border-line py-(--space-2)">
+          <div class="grid gap-1">
+            <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
+              Comments
+            </p>
+            <h2 id="latest-comments-title" class="m-0 font-display text-[40px] font-normal leading-none max-[520px]:text-[32px]">
+              最新评论
+            </h2>
+          </div>
+          <AppLinkButton :href="getAdminPanelPath('comments')" variant="text" size="sm">管理评论</AppLinkButton>
         </div>
         <p v-if="props.commentsLoading" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
           正在读取评论。
@@ -525,12 +543,12 @@ const visitCards = computed(() => [
           {{ props.commentsError }}
         </p>
         <article
-          v-for="comment in props.latestComments"
+          v-for="comment in latestComments"
           v-else
           :key="comment.id"
           class="grid gap-1 border-b border-line py-(--space-2)"
         >
-          <p class="m-0 text-[12px] font-bold uppercase tracking-normal text-muted">
+          <p class="m-0 truncate text-[12px] font-bold uppercase tracking-normal text-muted">
             {{ comment.status }} / {{ comment.articleSlug || comment.url }}
           </p>
           <h3 class="m-0 truncate text-lg font-bold text-ink">
@@ -540,7 +558,7 @@ const visitCards = computed(() => [
             {{ comment.content }}
           </p>
         </article>
-        <p v-if="!props.commentsLoading && !props.commentsError && props.latestComments.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
+        <p v-if="!props.commentsLoading && !props.commentsError && latestComments.length === 0" class="m-0 border-b border-line py-(--space-2) text-sm text-muted">
           暂无评论。
         </p>
       </section>

@@ -8,7 +8,7 @@ import { canReadArticleBody, findArticleSource, isArticlePublic, readArticle, re
 import type { AdminArticle } from './adminStorage'
 import { writeAtomicFile } from './atomicFile'
 
-type PublicArticleMetadata = Omit<AdminArticle, 'markdown' | 'passwordId'>
+type PublicArticleMetadata = Omit<AdminArticle, 'markdown' | 'passwordId' | 'aiSummaryDisabled'>
 
 export type PublicArticleListItem = PublicArticleMetadata & {
   contentText?: string
@@ -16,10 +16,11 @@ export type PublicArticleListItem = PublicArticleMetadata & {
 
 export type PublicArticle = PublicArticleMetadata & {
   passwordRequired: boolean
+  aiSummaryDisabled?: boolean
   body?: Record<string, unknown>
 }
 
-export type PublicArticleDetail = PublicArticle & {
+export type PublicArticleDetail = Omit<PublicArticle, 'aiSummaryDisabled'> & {
   aiSummaryEnabled: boolean
 }
 
@@ -96,7 +97,7 @@ const stripMarkdownForSearch = (markdown: string) => (
     .trim()
 )
 
-const toIndexedArticle = ({ markdown, passwordId, ...metadata }: AdminArticle): PublicArticleListItem => {
+const toIndexedArticle = ({ markdown, passwordId, aiSummaryDisabled, ...metadata }: AdminArticle): PublicArticleListItem => {
   return metadata.locked ? metadata : { ...metadata, contentText: stripMarkdownForSearch(markdown) }
 }
 

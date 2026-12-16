@@ -30,6 +30,7 @@ export type ManagedArticle = {
   locked: boolean
   passwordId?: string
   pinned: boolean
+  aiSummaryDisabled?: boolean
   views: number
   tags: string[]
   markdown: string

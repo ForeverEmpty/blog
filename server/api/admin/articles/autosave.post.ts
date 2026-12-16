@@ -14,6 +14,10 @@ export default defineEventHandler(async (event) => {
   assertSafeSlug(slug)
 
   const existing = await readArticle(slug).catch(() => null)
+  if (body.aiSummaryDisabled !== undefined && typeof body.aiSummaryDisabled !== 'boolean') {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid article AI summary setting' })
+  }
+
   const coverUrl = parseArticleCoverInput(body.coverUrl) ?? existing?.coverUrl
   const workflowStatus = normalizeArticleWorkflowStatus(body.workflowStatus, body.published)
   const autosave = await saveArticleAutosave({
@@ -32,6 +36,7 @@ export default defineEventHandler(async (event) => {
     published: workflowStatus === 'published',
     locked: body.locked === true,
     pinned: body.pinned === true,
+    aiSummaryDisabled: body.aiSummaryDisabled ?? existing?.aiSummaryDisabled ?? false,
     views: Math.max(0, Number(body.views ?? existing?.views ?? 0)),
     tags: Array.isArray(body.tags) ? body.tags.map(String) : [],
     markdown: typeof body.markdown === 'string' ? body.markdown : ''

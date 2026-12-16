@@ -36,6 +36,8 @@ export const useAdminArticles = ({
 
   const autosaveStatus = ref('自动保存待命')
   let autosaveTimer: number | undefined
+  let pendingAutosave: Promise<void> | undefined
+  let applyingSavedDraft = false
   let autosaveReady = false
   let adminScheduleCheckTimer: number | undefined
   const adminScheduleNow = ref(Date.now())
@@ -106,6 +108,7 @@ export const useAdminArticles = ({
   }
   watch(draftLocked, resetPassword, { flush: 'sync' })
   const draftPinned = ref(managedArticles.value[0]?.pinned ?? false)
+  const draftAiSummaryDisabled = ref(managedArticles.value[0]?.aiSummaryDisabled ?? false)
   const draftMarkdown = ref(managedArticles.value[0]?.markdown || '# 新的文章标题\n\n从这里开始写 Markdown。')
   const generatedDescription = ref('')
   const descriptionGenerating = ref(false)
@@ -458,6 +461,7 @@ export const useAdminArticles = ({
     draftWorkflowStatus.value = getArticleWorkflowStatus(article)
     draftLocked.value = article.locked
     draftPinned.value = article.pinned
+    draftAiSummaryDisabled.value = article.aiSummaryDisabled ?? false
     draftMarkdown.value = article.markdown || `# ${article.title}\n\n${article.description}`
   }
 
@@ -475,6 +479,7 @@ export const useAdminArticles = ({
     draftWorkflowStatus.value = 'draft'
     draftLocked.value = false
     draftPinned.value = false
+    draftAiSummaryDisabled.value = false
     draftMarkdown.value = '# 新的文章标题\n\n从这里开始写 Markdown。'
   }
 
@@ -523,7 +528,7 @@ export const useAdminArticles = ({
     }
   }
 
-  const buildDraftPayload = () => {
+  const buildDraftPayload = (workflowStatus = draftWorkflowStatus.value) => {
     const current = managedArticles.value.find((article) => article.id === selectedArticleId.value)
     const slug = normalizeArticleSlugInput(draftSlug.value)
 
@@ -531,19 +536,20 @@ export const useAdminArticles = ({
       current,
       body: {
         slug,
-        previousSlug: current?.slug,
+        previousSlug: current?.slug ?? null,
         title: draftTitle.value,
         description: draftDescription.value,
         coverUrl: draftCoverUrl.value.trim(),
         date: draftDate.value,
-        scheduledAt: draftWorkflowStatus.value === 'scheduled' ? fromDatetimeLocalValue(draftScheduledAt.value) : '',
+        scheduledAt: workflowStatus === 'scheduled' ? fromDatetimeLocalValue(draftScheduledAt.value) : '',
         author: current?.author || 'Chanko',
         authorUrl: current?.authorUrl || '/about',
         category: draftCategory.value,
-        workflowStatus: draftWorkflowStatus.value,
-        published: draftWorkflowStatus.value === 'published',
+        workflowStatus,
+        published: workflowStatus === 'published',
         locked: draftLocked.value,
         pinned: draftPinned.value,
+        aiSummaryDisabled: draftAiSummaryDisabled.value,
         views: current?.views || 0,
         tags: draftTagList.value,
         markdown: draftMarkdown.value
@@ -551,18 +557,26 @@ export const useAdminArticles = ({
     }
   }
 
-  const saveDraft = async () => {
+  const saveDraft = async (forcePublish = false) => {
+    if (saving.value) return
+
     if (coverValidationError.value) {
       setAdminNotice(coverValidationError.value)
       return
     }
-    const { current, body } = buildDraftPayload()
+    const { current, body } = buildDraftPayload(forcePublish ? 'published' : draftWorkflowStatus.value)
+    if (!body.title.trim()) {
+      setAdminNotice('请输入文章标题。')
+      return
+    }
+
+    const editingId = selectedArticleId.value
     const password = removePassword.value ? null : draftPassword.value || undefined
     if (password && !password.trim()) {
       setAdminNotice('阅读密码不能只包含空格。')
       return
     }
-    const validatesPublishChecks = body.workflowStatus === 'published' || body.workflowStatus === 'scheduled'
+    const validatesPublishChecks = !forcePublish && (body.workflowStatus === 'published' || body.workflowStatus === 'scheduled')
 
     if (validatesPublishChecks && blockingPublishChecks.value.length > 0) {
       setAdminNotice(`发布检查未通过：${blockingPublishChecks.value.map((check) => check.label).join('、')}。`)
@@ -582,28 +596,42 @@ export const useAdminArticles = ({
       }
     }
 
+    if (saving.value) return
     saving.value = true
+    clearTimeout(autosaveTimer)
 
     try {
+      await pendingAutosave
       const article = await adminFetch<ManagedArticle>('/api/admin/articles', {
         method: 'POST',
-        body: { ...body, password: body.locked ? password : undefined }
+        body: { ...body, password: body.locked ? password : undefined, forcePublish: forcePublish || undefined }
       })
 
       replaceArticle(article, current?.id)
-      resetPassword()
-      selectedArticleId.value = article.id
-      draftSlug.value = article.slug
-      draftWorkflowStatus.value = getArticleWorkflowStatus(article)
+      if (selectedArticleId.value === editingId && normalizeArticleSlugInput(draftSlug.value) === body.slug) {
+        applyingSavedDraft = true
+        resetPassword()
+        selectedArticleId.value = article.id
+        draftSlug.value = article.slug
+        draftWorkflowStatus.value = getArticleWorkflowStatus(article)
+        draftScheduledAt.value = toDatetimeLocalValue(article.scheduledAt)
+        await nextTick()
+        applyingSavedDraft = false
+      }
+
       await refreshArticleReliability()
       autosaveStatus.value = '已保存，自动保存已清理'
-      setAdminNotice(current ? '文章已写入 content/blog，并记录旧版本。' : '文章已写入 content/blog。')
+      setAdminNotice(forcePublish
+        ? '文章已强制推送，当前编辑内容已发布。'
+        : current ? '文章已写入 content/blog，并记录旧版本。' : '文章已写入 content/blog。')
     } catch (error) {
       setAdminNotice(getHttpErrorStatus(error) === 409 ? '文章保存失败：文件名已存在。' : '文章保存失败，请检查服务端日志。')
     } finally {
       saving.value = false
     }
   }
+
+  const forcePublishDraft = () => saveDraft(true)
 
   const toggleArticleLock = async (article: ManagedArticle, password?: string) => {
     saving.value = true
@@ -838,6 +866,7 @@ export const useAdminArticles = ({
     draftWorkflowStatus.value = getArticleWorkflowStatus(autosave)
     draftLocked.value = current?.locked || autosave.locked
     draftPinned.value = autosave.pinned
+    draftAiSummaryDisabled.value = autosave.aiSummaryDisabled ?? current?.aiSummaryDisabled ?? false
     draftMarkdown.value = autosave.markdown
     autosaveStatus.value = '已载入自动保存，保存后写入 Markdown'
   }
@@ -917,6 +946,18 @@ export const useAdminArticles = ({
     }
   }
 
+  const scheduleAutosave = () => {
+    clearTimeout(autosaveTimer)
+    autosaveTimer = window.setTimeout(() => {
+      if (saving.value) {
+        scheduleAutosave()
+        return
+      }
+
+      pendingAutosave = (pendingAutosave ?? Promise.resolve()).then(saveArticleAutosave)
+    }, 2500)
+  }
+
   watch(
     [
       selectedArticleId,
@@ -931,10 +972,11 @@ export const useAdminArticles = ({
       draftScheduledAt,
       draftLocked,
       draftPinned,
+      draftAiSummaryDisabled,
       draftMarkdown
     ],
     () => {
-      if (!import.meta.client) {
+      if (!import.meta.client || applyingSavedDraft) {
         return
       }
 
@@ -945,13 +987,7 @@ export const useAdminArticles = ({
 
       autosaveStatus.value = '有未自动保存的修改'
 
-      if (autosaveTimer) {
-        window.clearTimeout(autosaveTimer)
-      }
-
-      autosaveTimer = window.setTimeout(() => {
-        void saveArticleAutosave()
-      }, 2500)
+      scheduleAutosave()
     }
   )
 
@@ -1023,6 +1059,7 @@ export const useAdminArticles = ({
     draftPassword,
     removePassword,
     draftPinned,
+    draftAiSummaryDisabled,
     draftWorkflowStatus,
     draftMarkdown,
     publishChecks,
@@ -1036,6 +1073,7 @@ export const useAdminArticles = ({
     createArticle,
     selectArticle,
     saveDraft,
+    forcePublishDraft,
     toggleArticleLock,
     toggleArticlePinned,
     setArticleWorkflowStatus,
