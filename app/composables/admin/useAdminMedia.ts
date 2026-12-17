@@ -57,6 +57,23 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, requestAdmin
     }
   }
 
+  const renameMedia = async (asset: ManagedMediaAsset, name: string) => {
+    saving.value = true
+    mediaError.value = ''
+
+    try {
+      const updated = await adminFetch<ManagedMediaAsset>(`/api/admin/media/${encodeURIComponent(asset.name)}`, {
+        method: 'PATCH',
+        body: { name }
+      })
+      mediaAssets.value = mediaAssets.value.map(item => item.name === asset.name ? updated : item)
+      setAdminNotice(`媒体已重命名为 ${updated.name}。`)
+      return updated
+    } finally {
+      saving.value = false
+    }
+  }
+
   const deleteMedia = async (asset: ManagedMediaAsset) => {
     const confirmed = await requestAdminConfirmation({
       title: '删除媒体文件',
@@ -125,6 +142,7 @@ export const useAdminMedia = ({ adminFetch, saving, setAdminNotice, requestAdmin
     mediaAssets,
     refreshMedia,
     uploadMedia,
+    renameMedia,
     deleteMedia,
     deleteSelectedMedia
   }

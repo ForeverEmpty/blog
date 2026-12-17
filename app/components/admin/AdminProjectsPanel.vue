@@ -289,10 +289,14 @@ const formatTime = (value: string) => {
             访问地址
             <input v-model="projectLaunchUrl" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
           </label>
-          <label class="grid gap-2 text-sm font-bold text-muted max-[760px]:col-span-1 md:col-span-2">
-            封面地址
-            <input v-model="projectCoverUrl" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink" placeholder="/media/project-cover.webp">
-          </label>
+          <AdminMediaImageField
+            :key="props.selectedProjectId"
+            v-model="projectCoverUrl"
+            class="max-[760px]:col-span-1 md:col-span-2"
+            label="封面地址"
+            inputmode="url"
+            placeholder="/media/project-cover.webp"
+          />
           <TaxonomyTagInput
             v-model="projectTags"
             class="max-[760px]:col-span-1 md:col-span-2"

@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const name = getRouterParam(event, 'name') || ''
+  const name = getRouterParam(event, 'name', { decode: true }) || ''
 
   assertSafeMediaName(name)
   await deleteMediaAsset(name)

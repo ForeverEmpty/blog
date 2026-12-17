@@ -11,6 +11,10 @@ const emit = defineEmits<{
   refreshLogs: []
 }>()
 
+const pageSize = 10
+const { page, total, pageCount, pageItems: visibleLogs, setPage } = useLocalPagination(() => props.logs, pageSize)
+watch(() => props.logs, () => setPage(1))
+
 const formatTime = (value: string) => {
   const date = new Date(value)
 
@@ -76,9 +80,20 @@ const getAuditTrail = (log: ManagedAdminLog): ManagedAdminAuditTrail | null => {
       {{ props.error }}
     </p>
 
+    <AppPagination
+      v-if="pageCount > 1"
+      :page="page"
+      :page-count="pageCount"
+      :page-size="pageSize"
+      :total="total"
+      label="后台日志分页"
+      compact
+      @change="setPage"
+    />
+
     <div class="grid border-t border-line">
       <article
-        v-for="log in props.logs"
+        v-for="log in visibleLogs"
         :key="log.id"
         class="grid grid-cols-[120px_180px_minmax(0,1fr)] gap-(--space-2) border-b border-line p-(--space-2) max-[760px]:grid-cols-1"
       >

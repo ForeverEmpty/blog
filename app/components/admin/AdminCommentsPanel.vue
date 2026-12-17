@@ -37,6 +37,10 @@ const commentStatusFilter = defineModel<string>('commentStatusFilter', { require
 const selectedCommentIds = defineModel<string[]>('selectedCommentIds', { required: true })
 const moderationRules = defineModel<ManagedCommentModerationRules>('moderationRules', { required: true })
 
+const pageSize = 8
+const { page, total, pageCount, pageItems: visibleComments, setPage } = useLocalPagination(() => props.comments, pageSize)
+watch([commentSearchQuery, commentStatusFilter], () => setPage(1))
+
 const statusOptions = [
   { value: 'all', label: '全部' },
   { value: 'waiting', label: '待审核' },
@@ -89,12 +93,12 @@ const ruleDrafts = reactive<Record<RuleListKey, string>>({
   blockedIps: ''
 })
 
-const visibleCommentIds = computed(() => props.comments.map((comment) => comment.id))
-const selectedVisibleIds = computed(() => (
-  selectedCommentIds.value.filter((id) => visibleCommentIds.value.includes(id))
+const filteredCommentIds = computed(() => props.comments.map((comment) => comment.id))
+const selectedFilteredIds = computed(() => (
+  selectedCommentIds.value.filter((id) => filteredCommentIds.value.includes(id))
 ))
-const selectedVisibleCount = computed(() => selectedVisibleIds.value.length)
-const allVisibleSelected = computed(() => (
+const selectedFilteredCount = computed(() => selectedFilteredIds.value.length)
+const allFilteredSelected = computed(() => (
   props.comments.length > 0 &&
   props.comments.every((comment) => selectedCommentIds.value.includes(comment.id))
 ))
@@ -117,15 +121,15 @@ const toggleCommentSelection = (id: string) => {
     : [...selectedCommentIds.value, id]
 }
 
-const toggleVisibleSelection = () => {
-  if (allVisibleSelected.value) {
-    selectedCommentIds.value = selectedCommentIds.value.filter((id) => !visibleCommentIds.value.includes(id))
+const toggleFilteredSelection = () => {
+  if (allFilteredSelected.value) {
+    selectedCommentIds.value = selectedCommentIds.value.filter((id) => !filteredCommentIds.value.includes(id))
     return
   }
 
   selectedCommentIds.value = Array.from(new Set([
     ...selectedCommentIds.value,
-    ...visibleCommentIds.value
+    ...filteredCommentIds.value
   ]))
 }
 
@@ -134,15 +138,15 @@ const clearSelection = () => {
 }
 
 const bulkSetStatus = (status: ManagedCommentStatus) => {
-  emit('bulkSetCommentStatus', selectedVisibleIds.value, status)
+  emit('bulkSetCommentStatus', selectedFilteredIds.value, status)
 }
 
 const bulkDelete = () => {
-  emit('bulkDeleteComments', selectedVisibleIds.value)
+  emit('bulkDeleteComments', selectedFilteredIds.value)
 }
 
-const moderateVisibleComments = () => {
-  emit('moderateComments', selectedVisibleIds.value.length > 0 ? selectedVisibleIds.value : visibleCommentIds.value)
+const moderateFilteredComments = () => {
+  emit('moderateComments', selectedFilteredIds.value.length > 0 ? selectedFilteredIds.value : filteredCommentIds.value)
 }
 
 const statusLabel = (status: ManagedCommentStatus) => {
@@ -473,30 +477,30 @@ const formatTime = (value: string) => {
         <input
           type="checkbox"
           class="accent-ink"
-          :checked="allVisibleSelected"
+          :checked="allFilteredSelected"
           :disabled="props.comments.length === 0"
-          @change="toggleVisibleSelection"
+          @change="toggleFilteredSelection"
         >
-        选择当前筛选
+        全选筛选结果
       </label>
 
       <div class="flex flex-wrap items-center gap-(--space-1)">
         <span class="text-[13px] font-bold uppercase tracking-normal text-muted">
-          已选 {{ selectedVisibleCount }} 条
+          已选 {{ selectedFilteredCount }} 条
         </span>
-        <AppButton size="sm" :disabled="selectedVisibleCount === 0 || props.saving" @click="bulkSetStatus('approved')">
+        <AppButton size="sm" :disabled="selectedFilteredCount === 0 || props.saving" @click="bulkSetStatus('approved')">
           批量通过
         </AppButton>
-        <AppButton size="sm" :disabled="selectedVisibleCount === 0 || props.saving" @click="bulkSetStatus('waiting')">
+        <AppButton size="sm" :disabled="selectedFilteredCount === 0 || props.saving" @click="bulkSetStatus('waiting')">
           批量待审
         </AppButton>
-        <AppButton size="sm" :disabled="selectedVisibleCount === 0 || props.saving" @click="bulkSetStatus('spam')">
+        <AppButton size="sm" :disabled="selectedFilteredCount === 0 || props.saving" @click="bulkSetStatus('spam')">
           批量垃圾
         </AppButton>
-        <AppButton size="sm" :disabled="props.comments.length === 0 || props.saving" @click="moderateVisibleComments">
+        <AppButton size="sm" :disabled="props.comments.length === 0 || props.saving" @click="moderateFilteredComments">
           按规则治理
         </AppButton>
-        <AppButton size="sm" variant="text" :disabled="selectedVisibleCount === 0 || props.saving" @click="bulkDelete">
+        <AppButton size="sm" variant="text" :disabled="selectedFilteredCount === 0 || props.saving" @click="bulkDelete">
           批量删除
         </AppButton>
         <AppButton size="sm" variant="text" :disabled="selectedCommentIds.length === 0" @click="clearSelection">
@@ -513,12 +517,24 @@ const formatTime = (value: string) => {
       {{ props.error }}
     </p>
 
-    <div
+    <AppPagination
+      v-if="pageCount > 1"
+      :page="page"
+      :page-count="pageCount"
+      :page-size="pageSize"
+      :total="total"
+      label="评论分页"
+      compact
+      @change="setPage"
+    />
+
+    <section
       v-if="props.comments.length > 0"
       class="grid gap-(--space-2)"
+      aria-label="评论列表"
     >
       <article
-        v-for="comment in props.comments"
+        v-for="comment in visibleComments"
         :key="comment.id"
         class="grid gap-(--space-2) border border-line p-(--space-3)"
         :class="selectedCommentIds.includes(comment.id) ? 'bg-code-surface' : ''"
@@ -662,7 +678,7 @@ const formatTime = (value: string) => {
           </AppButton>
         </div>
       </article>
-    </div>
+    </section>
 
     <div
       v-else

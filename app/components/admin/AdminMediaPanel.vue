@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { ManagedMediaAsset } from '~/types/admin'
 import type { SelectOption } from '~/utils/selectOptions'
+import { getHttpErrorStatus } from '~~/shared/utils/httpError'
 
 const props = defineProps<{
   mediaAssets: ManagedMediaAsset[]
   saving: boolean
   uploading: boolean
   error: string
+  renameMedia: (asset: ManagedMediaAsset, name: string) => Promise<ManagedMediaAsset>
 }>()
 
 const emit = defineEmits<{
@@ -22,8 +24,24 @@ const mediaSearchQuery = ref('')
 const mediaTypeFilter = ref<'all' | ManagedMediaAsset['type']>('all')
 const mediaUsageFilter = ref<'all' | 'used' | 'unused'>('all')
 const mediaSortMode = ref<'updatedDesc' | 'updatedAsc' | 'nameAsc' | 'sizeDesc' | 'sizeAsc'>('updatedDesc')
+const writeClipboardText = useClipboardText()
 const copiedValue = ref('')
-const previewAsset = ref<ManagedMediaAsset | null>(null)
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+const previewName = ref('')
+const usageName = ref('')
+const previewAsset = computed(() => props.mediaAssets.find((asset) => asset.name === previewName.value))
+const usageAsset = computed(() => props.mediaAssets.find((asset) => asset.name === usageName.value))
+const usageTitleId = useId()
+const usagePreviewLimit = 2
+const renameTitleId = useId()
+const renameAsset = shallowRef<ManagedMediaAsset>()
+const renameStem = ref('')
+const renameError = ref('')
+const renameExtension = computed(() => {
+  const name = renameAsset.value?.name || ''
+  return name.slice(name.lastIndexOf('.'))
+})
+const nextMediaName = computed(() => renameStem.value.trim() + renameExtension.value)
 const selectedNames = ref<Set<string>>(new Set())
 const isDraggingUpload = ref(false)
 
@@ -193,18 +211,12 @@ const onDropFiles = (event: DragEvent) => {
 }
 
 const copyText = async (value: string, marker = value) => {
-  if (!import.meta.client) {
-    return
-  }
-
-  await navigator.clipboard.writeText(value)
+  if (!await writeClipboardText(value)) return
+  clearTimeout(copyTimer)
   copiedValue.value = marker
-  window.setTimeout(() => {
-    if (copiedValue.value === marker) {
-      copiedValue.value = ''
-    }
-  }, 1600)
+  copyTimer = setTimeout(() => { copiedValue.value = '' }, 1600)
 }
+onScopeDispose(() => clearTimeout(copyTimer))
 
 const copySelectedMarkdown = () => {
   const content = selectedAssets.value.map((asset) => asset.markdown).join('\n\n')
@@ -217,11 +229,46 @@ const copySelectedUrls = () => {
 }
 
 const openPreview = (asset: ManagedMediaAsset) => {
-  previewAsset.value = asset
+  previewName.value = asset.name
 }
 
 const closePreview = () => {
-  previewAsset.value = null
+  previewName.value = ''
+}
+
+const openRename = (asset: ManagedMediaAsset) => {
+  renameAsset.value = asset
+  renameStem.value = asset.name.slice(0, -renameExtension.value.length)
+  renameError.value = ''
+}
+
+const closeRename = () => {
+  renameAsset.value = undefined
+}
+
+const submitRename = async () => {
+  const asset = renameAsset.value
+  if (!asset || props.saving || !renameStem.value.trim() || nextMediaName.value === asset.name) return
+
+  renameError.value = ''
+  const wasSelected = selectedNames.value.has(asset.name)
+  try {
+    const updated = await props.renameMedia(asset, nextMediaName.value)
+    if (wasSelected) {
+      const names = new Set(selectedNames.value)
+      names.delete(asset.name)
+      names.add(updated.name)
+      selectedNames.value = names
+    }
+    closeRename()
+  } catch (error) {
+    const status = getHttpErrorStatus(error)
+    renameError.value = status === 409
+      ? '文件名已被使用，或引用刚刚发生变更。请检查后重试。'
+      : status === 400
+        ? '文件名无效，请检查字符或缩短名称。'
+        : status === 404 ? '媒体文件已不存在，请刷新列表。' : '媒体重命名失败，请稍后重试。'
+  }
 }
 
 const showPreviousPreviewAsset = () => {
@@ -229,7 +276,7 @@ const showPreviousPreviewAsset = () => {
     const asset = sortedAssets.value[previewAssetIndex.value - 1]
 
     if (asset) {
-      previewAsset.value = asset
+      openPreview(asset)
     }
   }
 }
@@ -239,7 +286,7 @@ const showNextPreviewAsset = () => {
     const asset = sortedAssets.value[previewAssetIndex.value + 1]
 
     if (asset) {
-      previewAsset.value = asset
+      openPreview(asset)
     }
   }
 }
@@ -282,9 +329,8 @@ watch(
     const availableNames = new Set(props.mediaAssets.map((asset) => asset.name))
     selectedNames.value = new Set(Array.from(selectedNames.value).filter((name) => availableNames.has(name)))
 
-    if (previewAsset.value && !availableNames.has(previewAsset.value.name)) {
-      previewAsset.value = null
-    }
+    if (!availableNames.has(previewName.value)) closePreview()
+    if (!availableNames.has(usageName.value)) usageName.value = ''
   }
 )
 </script>
@@ -409,12 +455,12 @@ watch(
             {{ sortedAssets.length }} 个结果 / 已选 {{ selectedAssets.length }} 个
           </span>
           <AppButton size="sm" :disabled="selectedAssets.length === 0" @click="copySelectedUrls">
-            <Icon name="lucide:link" mode="svg" class="h-4 w-4" aria-hidden="true" />
-            {{ copiedValue === 'selected-urls' ? '已复制' : '复制 URL' }}
+            <Icon :name="copiedValue === 'selected-urls' ? 'lucide:check' : 'lucide:link'" mode="svg" class="h-4 w-4" aria-hidden="true" />
+            复制 URL
           </AppButton>
           <AppButton size="sm" :disabled="selectedAssets.length === 0" @click="copySelectedMarkdown">
-            <Icon name="lucide:copy" mode="svg" class="h-4 w-4" aria-hidden="true" />
-            {{ copiedValue === 'selected-markdown' ? '已复制' : '复制 Markdown' }}
+            <Icon :name="copiedValue === 'selected-markdown' ? 'lucide:check' : 'lucide:copy'" mode="svg" class="h-4 w-4" aria-hidden="true" />
+            复制 Markdown
           </AppButton>
           <AppButton size="sm" variant="text" :disabled="props.saving || props.uploading || selectedAssets.length === 0" @click="emit('deleteSelectedMedia', selectedAssets)">
             <Icon name="lucide:trash-2" mode="svg" class="h-4 w-4" aria-hidden="true" />
@@ -428,11 +474,13 @@ watch(
       </p>
     </div>
 
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] border-t border-line">
+    <p class="sr-only" role="status">{{ copiedValue ? '已复制' : '' }}</p>
+
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] border-t border-line">
       <article
         v-for="asset in sortedAssets"
         :key="asset.name"
-        class="grid content-between gap-(--space-2) border-r border-b border-line p-(--space-2) transition-colors duration-200"
+        class="grid min-w-0 content-between gap-(--space-2) border-r border-b border-line p-(--space-2) transition-colors duration-200"
         :class="selectedNames.has(asset.name) ? 'bg-code-surface' : 'bg-paper'"
       >
         <div class="grid gap-(--space-2)">
@@ -446,9 +494,23 @@ watch(
               <Icon :name="selectedNames.has(asset.name) ? 'lucide:square-check' : 'lucide:square'" mode="svg" class="h-4 w-4" aria-hidden="true" />
               选择
             </button>
-            <span class="text-[12px] font-bold uppercase tracking-normal text-muted">
-              {{ getTypeLabel(asset.type) }}
-            </span>
+            <div class="flex items-center gap-1">
+              <span class="text-[12px] font-bold uppercase tracking-normal text-muted">
+                {{ getTypeLabel(asset.type) }}
+              </span>
+              <AppButton
+                size="xs"
+                variant="text"
+                class="rounded-none px-1"
+                :aria-label="`重命名 ${asset.name}`"
+                :disabled="props.saving || props.uploading"
+                aria-haspopup="dialog"
+                @click="openRename(asset)"
+              >
+                <Icon name="lucide:pencil" mode="svg" class="size-3.5" aria-hidden="true" />
+                重命名
+              </AppButton>
+            </div>
           </div>
 
           <button
@@ -480,9 +542,9 @@ watch(
             />
           </button>
 
-          <div class="grid gap-1">
-            <div class="flex flex-wrap items-start justify-between gap-1">
-              <h3 class="m-0 break-all text-sm font-bold text-ink">
+          <div class="grid min-w-0 gap-1">
+            <div class="flex min-w-0 items-start justify-between gap-1">
+              <h3 class="m-0 min-w-0 truncate text-sm font-bold text-ink" :title="asset.name">
                 {{ asset.name }}
               </h3>
               <span
@@ -495,42 +557,44 @@ watch(
             <p class="m-0 text-[13px] font-bold uppercase tracking-normal text-muted">
               {{ formatSize(asset.size) }} / {{ formatTime(asset.updatedAt) }}
             </p>
-            <p class="m-0 break-all font-mono text-[12px] leading-[1.5] text-muted">
+            <p class="m-0 truncate font-mono text-[12px] leading-[1.5] text-muted" :title="asset.url">
               {{ asset.url }}
             </p>
-            <div v-if="asset.usedBy.length" class="grid gap-1 border border-line bg-code-surface p-(--space-1)">
-              <p class="m-0 text-[12px] font-bold uppercase tracking-normal text-muted">
+            <button
+              v-if="asset.usedBy.length"
+              type="button"
+              class="group grid w-full min-w-0 cursor-pointer gap-1 border border-line bg-code-surface p-(--space-1) text-left transition-colors hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              aria-label="查看使用位置"
+              aria-haspopup="dialog"
+              @click="usageName = asset.name"
+            >
+              <span class="flex items-center justify-between gap-1 text-[12px] font-bold text-muted group-hover:text-ink">
                 使用位置
-              </p>
-              <ul class="m-0 grid list-none gap-1 p-0">
-                <li
-                  v-for="source in asset.usedBy.slice(0, 3)"
+                <Icon name="lucide:arrow-up-right" mode="svg" class="size-3.5" aria-hidden="true" />
+              </span>
+              <span class="grid min-w-0 gap-1">
+                <span
+                  v-for="source in asset.usedBy.slice(0, usagePreviewLimit)"
                   :key="`${source.type}-${source.location}-${source.field}`"
-                  class="grid gap-0.5 text-[12px] leading-[1.45] text-muted"
+                  class="grid min-w-0 gap-0.5 text-[12px] leading-[1.45] text-muted"
                 >
-                  <span class="font-bold text-ink">{{ getUsageTypeLabel(source.type) }} / {{ source.title }}</span>
-                  <span class="truncate">{{ source.location }} · {{ source.field }}</span>
-                </li>
-              </ul>
-              <p v-if="asset.usedBy.length > 3" class="m-0 text-[12px] font-bold text-muted">
-                另有 {{ asset.usedBy.length - 3 }} 处引用
-              </p>
-            </div>
+                  <span class="truncate font-bold text-ink" :title="source.title">{{ getUsageTypeLabel(source.type) }} / {{ source.title }}</span>
+                  <span class="truncate" :title="`${source.location} · ${source.field}`">{{ source.location }} · {{ source.field }}</span>
+                </span>
+              </span>
+              <span v-if="asset.usedBy.length > usagePreviewLimit" class="text-[12px] font-bold text-muted">
+                另有 {{ asset.usedBy.length - usagePreviewLimit }} 处引用
+              </span>
+            </button>
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-(--space-1)">
-          <AppButton size="sm" @click="copyText(asset.url)">
-            <Icon name="lucide:link" mode="svg" class="h-4 w-4" aria-hidden="true" />
-            {{ copiedValue === asset.url ? '已复制' : 'URL' }}
-          </AppButton>
-          <AppButton size="sm" @click="copyText(asset.markdown)">
-            <Icon name="lucide:copy" mode="svg" class="h-4 w-4" aria-hidden="true" />
-            {{ copiedValue === asset.markdown ? '已复制' : 'Markdown' }}
-          </AppButton>
-          <AppButton size="sm" variant="text" :disabled="props.saving || props.uploading" @click="emit('deleteMedia', asset)">
-            <Icon name="lucide:trash-2" mode="svg" class="h-4 w-4" aria-hidden="true" />
-            删除
+        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)_minmax(0,1fr)] gap-1">
+          <AdminMediaCopyButton kind="url" :copied="copiedValue === asset.url" @click="copyText(asset.url)" />
+          <AdminMediaCopyButton kind="markdown" :copied="copiedValue === asset.markdown" @click="copyText(asset.markdown)" />
+          <AppButton size="sm" variant="text" class="min-w-0 gap-1 px-1" aria-label="删除" :disabled="props.saving || props.uploading" @click="emit('deleteMedia', asset)">
+            <Icon name="lucide:trash-2" mode="svg" class="size-3.5 shrink-0" aria-hidden="true" />
+            <span class="truncate">删除</span>
           </AppButton>
         </div>
       </article>
@@ -542,7 +606,16 @@ watch(
       </div>
     </div>
 
+    <LazyImageZoomDialog
+      v-if="previewAsset?.type === 'image'"
+      open
+      :src="previewAsset.url"
+      :alt="previewAsset.name"
+      @close="closePreview"
+    />
+
     <AppDialog
+      v-else
       :open="Boolean(previewAsset)"
       :aria-label="previewAsset ? `预览 ${previewAsset.name}` : undefined"
       @close="closePreview"
@@ -588,14 +661,8 @@ watch(
             </header>
 
             <div class="grid max-h-[72vh] min-h-60 place-items-center overflow-auto bg-code-surface p-(--space-2)">
-              <img
-                v-if="previewAsset.type === 'image'"
-                :src="previewAsset.url"
-                :alt="previewAsset.name"
-                class="max-h-[68vh] max-w-full border border-line bg-paper object-contain"
-              >
               <video
-                v-else-if="previewAsset.type === 'video'"
+                v-if="previewAsset.type === 'video'"
                 :src="previewAsset.url"
                 class="max-h-[68vh] max-w-full border border-line bg-paper"
                 controls
@@ -617,41 +684,6 @@ watch(
               <p class="m-0 break-all font-mono text-[12px] leading-[1.5] text-muted">
                 {{ previewAsset.url }}
               </p>
-              <section class="grid gap-(--space-1) border border-line bg-code-surface p-(--space-2)" aria-label="媒体使用关系">
-                <div class="flex flex-wrap items-center justify-between gap-(--space-1)">
-                  <p class="m-0 text-sm font-bold text-ink">
-                    使用关系
-                  </p>
-                  <span class="text-[12px] font-bold uppercase tracking-normal text-muted">
-                    {{ previewAsset.usageCount > 0 ? `${previewAsset.usageCount} 处引用` : '未引用' }}
-                  </span>
-                </div>
-                <ul v-if="previewAsset.usedBy.length" class="m-0 grid max-h-42 list-none gap-1 overflow-auto p-0">
-                  <li
-                    v-for="source in previewAsset.usedBy"
-                    :key="`${source.type}-${source.location}-${source.field}`"
-                    class="grid gap-1 border border-line bg-paper p-(--space-1) text-[13px] leading-[1.5]"
-                  >
-                    <div class="flex flex-wrap items-center justify-between gap-1">
-                      <p class="m-0 font-bold text-ink">
-                        {{ getUsageTypeLabel(source.type) }} / {{ source.title }}
-                      </p>
-                      <AppLinkButton v-if="source.href" :href="source.href" variant="text">
-                        打开
-                      </AppLinkButton>
-                    </div>
-                    <p class="m-0 text-muted">
-                      {{ source.location }} · {{ source.field }}
-                    </p>
-                    <p class="m-0 break-all font-mono text-[12px] text-muted">
-                      {{ source.snippet }}
-                    </p>
-                  </li>
-                </ul>
-                <p v-else class="m-0 text-[13px] leading-[1.6] text-muted">
-                  当前没有在文章、关于页、项目、友链或通知中发现对该媒体的引用。
-                </p>
-              </section>
               <div class="flex flex-wrap items-center justify-between gap-(--space-2)">
                 <button
                   type="button"
@@ -662,23 +694,102 @@ watch(
                   <Icon :name="selectedNames.has(previewAsset.name) ? 'lucide:square-check' : 'lucide:square'" mode="svg" class="h-4 w-4" aria-hidden="true" />
                   {{ selectedNames.has(previewAsset.name) ? '已选择' : '选择此媒体' }}
                 </button>
-                <div class="flex flex-wrap gap-(--space-1)">
-                  <AppButton size="sm" @click="copyText(previewAsset.url)">
-                    <Icon name="lucide:link" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                    {{ copiedValue === previewAsset.url ? '已复制' : 'URL' }}
-                  </AppButton>
-                  <AppButton size="sm" @click="copyText(previewAsset.markdown)">
-                    <Icon name="lucide:copy" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                    {{ copiedValue === previewAsset.markdown ? '已复制' : 'Markdown' }}
-                  </AppButton>
-                  <AppButton size="sm" variant="text" :disabled="props.saving || props.uploading" @click="emit('deleteMedia', previewAsset); closePreview()">
-                    <Icon name="lucide:trash-2" mode="svg" class="h-4 w-4" aria-hidden="true" />
-                    删除
-                  </AppButton>
-                </div>
+                <AppButton size="sm" variant="text" :disabled="props.saving || props.uploading" @click="emit('deleteMedia', previewAsset); closePreview()">
+                  <Icon name="lucide:trash-2" mode="svg" class="h-4 w-4" aria-hidden="true" />
+                  删除
+                </AppButton>
               </div>
             </footer>
           </section>
+    </AppDialog>
+
+    <AppDialog :open="Boolean(usageAsset)" :aria-labelledby="usageTitleId" @close="usageName = ''">
+      <section v-if="usageAsset" class="dialog-panel grid w-full max-w-180 min-w-0 gap-(--space-2) border border-line bg-paper p-(--space-2) text-ink">
+        <header class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-(--space-2) border-b border-line pb-(--space-1)">
+          <div class="grid min-w-0 gap-1">
+            <h2 :id="usageTitleId" class="m-0 text-xl font-bold">使用位置</h2>
+            <p class="m-0 truncate text-sm text-muted" :title="usageAsset.name">
+              {{ usageAsset.name }} / {{ usageAsset.usageCount }} 处引用
+            </p>
+          </div>
+          <AppButton variant="icon" aria-label="关闭使用位置" @click="usageName = ''">
+            <Icon name="lucide:x" mode="svg" class="size-5" aria-hidden="true" />
+          </AppButton>
+        </header>
+        <ul
+          v-if="usageAsset.usedBy.length"
+          class="m-0 grid max-h-[min(64dvh,34rem)] min-w-0 list-none content-start gap-1 overflow-auto overscroll-contain p-0"
+          aria-label="媒体引用"
+          tabindex="0"
+        >
+          <li
+            v-for="source in usageAsset.usedBy"
+            :key="`${source.type}-${source.location}-${source.field}`"
+            class="grid min-w-0 gap-1 border border-line bg-code-surface p-(--space-1) text-[13px] leading-[1.5]"
+          >
+            <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
+              <p class="m-0 truncate font-bold text-ink" :title="source.title">
+                {{ getUsageTypeLabel(source.type) }} / {{ source.title }}
+              </p>
+              <AppLinkButton v-if="source.href" :href="source.href" size="xs" variant="text">打开</AppLinkButton>
+            </div>
+            <p class="m-0 truncate text-muted" :title="`${source.location} · ${source.field}`">
+              {{ source.location }} · {{ source.field }}
+            </p>
+            <p v-if="source.snippet" class="m-0 line-clamp-2 wrap-anywhere font-mono text-[12px] text-muted" :title="source.snippet">
+              {{ source.snippet }}
+            </p>
+          </li>
+        </ul>
+        <p v-else class="m-0 text-sm text-muted">暂无使用位置。</p>
+      </section>
+    </AppDialog>
+
+    <AppDialog
+      :open="Boolean(renameAsset)"
+      :dismissible="!props.saving"
+      :aria-labelledby="renameTitleId"
+      @close="closeRename"
+    >
+      <form v-if="renameAsset" class="dialog-panel grid w-full max-w-120 gap-(--space-2) border border-line bg-paper p-(--space-2)" @submit.prevent="submitRename">
+        <header class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+          <div class="grid min-w-0 gap-1">
+            <h2 :id="renameTitleId" class="m-0 text-xl font-bold">重命名媒体</h2>
+            <p class="m-0 truncate text-sm text-muted" :title="renameAsset.name">{{ renameAsset.name }}</p>
+          </div>
+          <AppButton variant="icon" aria-label="关闭重命名" :disabled="props.saving" @click="closeRename">
+            <Icon name="lucide:x" mode="svg" class="size-5" aria-hidden="true" />
+          </AppButton>
+        </header>
+        <label class="grid gap-2 text-sm font-bold text-muted">
+          文件名
+          <span class="grid grid-cols-[minmax(0,1fr)_auto]">
+            <input
+              v-model="renameStem"
+              data-dialog-autofocus
+              autocomplete="off"
+              spellcheck="false"
+              class="min-h-11 min-w-0 border border-line bg-paper px-(--space-1) text-ink outline-none focus:border-ink"
+              :aria-invalid="Boolean(renameError)"
+              :disabled="props.saving"
+              @input="renameError = ''"
+            >
+            <span aria-hidden="true" class="grid place-items-center border-y border-r border-line bg-code-surface px-(--space-1) font-mono">
+              {{ renameExtension }}
+            </span>
+          </span>
+        </label>
+        <p class="m-0 text-sm leading-relaxed text-muted">
+          可使用中文、字母、数字、短横线、下划线和英文句点。保存时会更新站内引用。
+        </p>
+        <p v-if="renameError" class="m-0 text-sm font-bold text-muted" role="alert">{{ renameError }}</p>
+        <div class="flex justify-end gap-2">
+          <AppButton variant="text" :disabled="props.saving" @click="closeRename">取消</AppButton>
+          <AppButton type="submit" variant="solid" :loading="props.saving" :disabled="!renameStem.trim() || nextMediaName === renameAsset.name">
+            保存
+          </AppButton>
+        </div>
+      </form>
     </AppDialog>
   </section>
 </template>

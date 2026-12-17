@@ -270,10 +270,12 @@ const formatTime = (value: string) => {
             站点链接
             <input v-model="friendUrl" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink">
           </label>
-          <label class="grid gap-2 text-sm font-bold text-muted">
-            图标
-            <input v-model="friendIcon" class="min-h-12 border border-line bg-paper px-(--space-2) text-base text-ink outline-none focus:border-ink" placeholder="lucide:globe-2 或图片 URL">
-          </label>
+          <AdminMediaImageField
+            :key="props.selectedFriendId"
+            v-model="friendIcon"
+            label="图标"
+            placeholder="lucide:globe-2 或图片 URL"
+          />
           <TaxonomyCategoryInput
             v-model="friendCategory"
             :suggestions="friendCategorySuggestions"

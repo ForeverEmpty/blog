@@ -2,7 +2,7 @@
 import { useAdminPageContext } from '~/composables/admin/useAdminPageContext'
 import type { ManagedMediaAsset } from '~/types/admin'
 
-defineProps<{ current: string }>()
+defineProps<{ current?: string }>()
 const emit = defineEmits<{ close: [], select: [url: string] }>()
 
 const { adminFetch } = useAdminPageContext()
@@ -44,7 +44,9 @@ onBeforeUnmount(() => controller.abort())
     <div class="admin-image-picker dialog-panel grid w-full max-w-180 gap-(--space-2) border border-line bg-paper p-(--space-3) text-ink">
       <header class="flex items-center justify-between gap-3">
         <h2 :id="titleId" class="m-0 text-xl font-bold">选择媒体图片</h2>
-        <AppButton size="sm" class="rounded-none" @click="emit('close')">关闭</AppButton>
+        <AppButton variant="icon" aria-label="关闭图片选择" @click="emit('close')">
+          <Icon name="lucide:x" mode="svg" class="size-5" aria-hidden="true" />
+        </AppButton>
       </header>
 
       <label class="grid gap-1 text-sm font-bold text-muted">
@@ -70,7 +72,7 @@ onBeforeUnmount(() => controller.abort())
         <AppButton
           v-for="image in visibleImages"
           :key="image.url"
-          :aria-label="`使用 ${image.name} 作为封面`"
+          :aria-label="`选择 ${image.name}`"
           :active="image.url === current"
           class="grid min-w-0 justify-items-stretch gap-0 overflow-hidden rounded-none p-0 text-left"
           @click="emit('select', image.url)"

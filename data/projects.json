@@ -15,14 +15,14 @@
     "featured": true,
     "hidden": false,
     "order": 10,
-    "coverUrl": "",
-    "updatedAt": "2026-06-02T02:30:42.446Z",
+    "coverUrl": "/media/avatar-mpwhqdr4-97ebca795f.png",
+    "updatedAt": "2026-12-17T02:41:31.050Z",
     "checkStatus": "ok",
-    "checkedAt": "2026-06-02T02:29:59.657Z",
-    "checkMessage": "访问地址 HTTP 200，耗时 1356ms；源码地址 HTTP 200，耗时 1554ms",
+    "checkedAt": "2026-12-17T02:22:03.486Z",
+    "checkMessage": "访问地址 HTTP 200，耗时 370ms；源码地址 HTTP 200，耗时 403ms",
     "launchStatus": 200,
-    "launchTimeMs": 1356,
+    "launchTimeMs": 370,
     "sourceStatus": 200,
-    "sourceTimeMs": 1554
+    "sourceTimeMs": 403
   }
 ]

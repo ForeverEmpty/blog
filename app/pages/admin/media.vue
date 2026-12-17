@@ -11,6 +11,7 @@ const {
   mediaAssets,
   refreshMedia,
   uploadMedia,
+  renameMedia,
   deleteMedia,
   deleteSelectedMedia
 } = useAdminMedia(page)
@@ -24,6 +25,7 @@ useAdminPageLoad('media', refreshMedia)
     :saving="saving"
     :uploading="mediaUploading"
     :error="mediaError"
+    :rename-media="renameMedia"
     @upload-media="uploadMedia"
     @delete-media="deleteMedia"
     @delete-selected-media="deleteSelectedMedia"

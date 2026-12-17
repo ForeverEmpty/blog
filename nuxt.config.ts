@@ -171,6 +171,8 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    // Serve managed media from disk so a build cannot keep serving renamed files.
+    ignore: [fileURLToPath(new URL("./public/media/**", import.meta.url)).replaceAll("\\", "/")],
     storage: {
       aiSummary: {
         driver: "fs",

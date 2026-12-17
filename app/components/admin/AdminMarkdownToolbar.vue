@@ -8,8 +8,31 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ insertTemplate: [template: MarkdownTemplate] }>()
 
+const imageInsertion = ref<'markdown' | 'url'>()
+const closeMediaPicker = () => { imageInsertion.value = undefined }
+const insertMediaImage = (url: string) => {
+  const mode = imageInsertion.value
+  closeMediaPicker()
+  if (mode === 'markdown') {
+    emit('insertTemplate', { label: '图片', content: `![{selection}](${url})`, placeholder: '图片描述' })
+  } else if (mode === 'url') {
+    emit('insertTemplate', { label: '图片地址', content: url })
+  }
+}
+
+const mediaLibraryItems: MarkdownToolbarItem[] = [{
+  label: '从媒体库选择',
+  icon: 'lucide:images',
+  ariaLabel: '从媒体库选择插入正文',
+  actions: [
+    { label: '插入图片', icon: 'lucide:image', run: () => { imageInsertion.value = 'markdown' } },
+    { label: '插入图片地址', icon: 'lucide:link', run: () => { imageInsertion.value = 'url' } }
+  ]
+}]
+
 const groups = computed(() => [
   ...props.groups.map((group, index) => ({ ...group, key: `toolbar-${index}` })),
+  { group: '媒体库', key: 'media-library', items: mediaLibraryItems },
   ...props.templateGroups.map(({ group, templates }, index) => ({
     group,
     key: `template-${index}`,
@@ -99,7 +122,10 @@ watch(activeMenu, (menu, _, onCleanup) => {
     stopTracking()
   })
 })
-onDeactivated(() => closeMenu())
+onDeactivated(() => {
+  closeMenu()
+  closeMediaPicker()
+})
 </script>
 
 <template>
@@ -151,12 +177,13 @@ onDeactivated(() => closeMenu())
           class="justify-start rounded-none text-left"
           :title="action.ariaLabel || action.label"
           :aria-label="action.ariaLabel || action.label"
-          @click="closeMenu(); action.run()"
+          @click="closeMenu(true); action.run()"
         >
           <Icon v-if="action.icon" :name="action.icon" mode="svg" class="h-4 w-4" aria-hidden="true" />
           {{ action.label }}
         </AppButton>
       </div>
     </Teleport>
+    <LazyAdminMediaImagePicker v-if="imageInsertion" @select="insertMediaImage" @close="closeMediaPicker" />
   </div>
 </template>

@@ -508,7 +508,7 @@ export const saveAboutPage = async (payload: Partial<AdminAboutPage>) => {
 }
 
 let pendingArticleWrite: Promise<unknown> = Promise.resolve()
-const mutateArticle = <T>(action: () => Promise<T>) => {
+export const mutateArticle = <T>(action: () => Promise<T>) => {
   const result = pendingArticleWrite.then(action)
   pendingArticleWrite = result.catch(() => {})
   return result

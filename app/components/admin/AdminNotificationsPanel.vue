@@ -26,6 +26,28 @@ const notifications = defineModel<ManagedNotification[]>('notifications', { requ
 const settings = defineModel<ManagedNotificationSettings>('notificationSettings', { required: true })
 const activeNotificationScope = ref<'site' | 'admin'>('site')
 const selectedNotificationId = ref(notifications.value[0]?.id || 'new')
+const pageSize = 8
+const {
+  page: sitePage,
+  total: siteTotal,
+  pageCount: sitePageCount,
+  pageItems: visibleSiteNotifications,
+  setPage: setSitePage
+} = useLocalPagination(() => notifications.value, pageSize)
+const {
+  page: adminPage,
+  total: adminTotal,
+  pageCount: adminPageCount,
+  pageItems: visibleAdminNotifications,
+  setPage: setAdminPage
+} = useLocalPagination(() => props.adminNotifications, pageSize)
+
+const changeSitePage = (page: number) => {
+  setSitePage(page)
+  if (!visibleSiteNotifications.value.some((notification) => notification.id === selectedNotificationId.value)) {
+    selectedNotificationId.value = visibleSiteNotifications.value[0]?.id || 'new'
+  }
+}
 
 const notificationLevels: Array<{ value: ManagedNotificationLevel; label: string }> = [
   { value: 'info', label: '信息' },
@@ -121,19 +143,22 @@ const createNotification = () => {
 
   notifications.value = [notification, ...notifications.value]
   selectedNotificationId.value = notification.id
+  setSitePage(1)
 }
 const deleteSelectedNotification = () => {
   notifications.value = notifications.value.filter((notification) => notification.id !== selectedNotificationId.value)
-  selectedNotificationId.value = notifications.value[0]?.id || 'new'
 }
 
 watch(notifications, () => {
-  if (notifications.value.some((notification) => notification.id === selectedNotificationId.value)) {
+  const selectedIndex = notifications.value.findIndex((notification) => notification.id === selectedNotificationId.value)
+  if (selectedIndex >= 0) {
+    setSitePage(Math.floor(selectedIndex / pageSize) + 1)
     return
   }
 
-  selectedNotificationId.value = notifications.value[0]?.id || 'new'
+  selectedNotificationId.value = visibleSiteNotifications.value[0]?.id || 'new'
 })
+watch(() => props.adminNotifications, () => setAdminPage(1))
 
 const patchEventSetting = (
   key: ManagedNotificationEventSetting['key'],
@@ -220,9 +245,20 @@ const patchEventSetting = (
         </AppButton>
       </div>
 
+      <AppPagination
+        v-if="adminPageCount > 1"
+        :page="adminPage"
+        :page-count="adminPageCount"
+        :page-size="pageSize"
+        :total="adminTotal"
+        label="后台提醒分页"
+        compact
+        @change="setAdminPage"
+      />
+
       <div class="grid grid-cols-2 gap-(--space-2) max-[960px]:grid-cols-1">
         <article
-          v-for="notification in props.adminNotifications"
+          v-for="notification in visibleAdminNotifications"
           :key="notification.id"
           class="grid gap-(--space-2) border border-line bg-paper p-(--space-2)"
         >
@@ -353,8 +389,19 @@ const patchEventSetting = (
 
       <div class="grid grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)] gap-(--space-3) max-[980px]:grid-cols-1" aria-label="前台通知配置">
         <div class="grid content-start border-t border-line">
+          <AppPagination
+            v-if="sitePageCount > 1"
+            :page="sitePage"
+            :page-count="sitePageCount"
+            :page-size="pageSize"
+            :total="siteTotal"
+            label="前台通知分页"
+            compact
+            @change="changeSitePage"
+          />
+
           <button
-            v-for="notification in notifications"
+            v-for="notification in visibleSiteNotifications"
             :key="notification.id"
             type="button"
             class="grid gap-1 border-b border-line p-(--space-2) text-left transition-colors duration-200 hover:bg-code-surface focus-visible:bg-code-surface focus-visible:outline-none"

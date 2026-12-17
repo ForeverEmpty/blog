@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { link, lstat, mkdir, readdir, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import {
@@ -8,8 +8,12 @@ import {
   readArticles,
   readFriends,
   readNotifications,
-  readProjects
+  readProjects,
+  mutateArticle
 } from './adminStorage'
+import { rewriteMediaReferences } from './adminMediaReferences'
+import { invalidatePublicAboutCache } from './publicAbout'
+import { invalidatePublicArticleCache } from './publicArticles'
 
 export type AdminMediaUsageSource = {
   type: 'article' | 'about' | 'project' | 'friend' | 'notification' | 'adminNotification'
@@ -124,50 +128,12 @@ const createSnippet = (text: string, needle: string) => {
   return `${prefix}${normalized.slice(start, end)}${suffix}`
 }
 
-const getAssetNeedles = (asset: Pick<AdminMediaAsset, 'name' | 'url' | 'markdown'>) => {
-  const rawUrl = `/media/${asset.name}`
-  const encodedUrl = `/media/${encodeURIComponent(asset.name)}`
-
-  return Array.from(new Set([
-    asset.url,
-    rawUrl,
-    encodedUrl,
-    decodeURIComponent(asset.url),
-    asset.markdown,
-    asset.name
-  ].filter(Boolean)))
-}
-
-const findMediaUsageInText = (
-  asset: Pick<AdminMediaAsset, 'name' | 'url' | 'markdown'>,
-  text: unknown
-) => {
-  const content = normalizeText(text)
-
-  if (!content) {
-    return null
-  }
-
-  return getAssetNeedles(asset).find((needle) => content.includes(needle)) || null
-}
-
 const createUsageSource = (
-  asset: Pick<AdminMediaAsset, 'name' | 'url' | 'markdown'>,
-  source: Omit<AdminMediaUsageSource, 'snippet'> & { text?: string },
-  text: unknown
+  needles: string[],
+  { text, ...source }: AdminMediaUsageContext
 ): AdminMediaUsageSource | null => {
-  const needle = findMediaUsageInText(asset, text)
-
-  if (!needle) {
-    return null
-  }
-
-  const { text: _text, ...publicSource } = source
-
-  return {
-    ...publicSource,
-    snippet: createSnippet(normalizeText(text), needle)
-  }
+  const needle = needles.find(value => text.includes(value))
+  return needle ? { ...source, snippet: createSnippet(text, needle) } : null
 }
 
 const readMediaUsageContexts = async () => {
@@ -296,10 +262,11 @@ const readMediaUsageSources = (
   asset: Pick<AdminMediaAsset, 'name' | 'url' | 'markdown'>,
   contexts: AdminMediaUsageContext[]
 ) => {
+  const needles = [asset.url, `/media/${asset.name}`, asset.markdown, asset.name]
   const usedBy: AdminMediaUsageSource[] = []
 
   for (const context of contexts) {
-    const source = createUsageSource(asset, context, context.text)
+    const source = createUsageSource(needles, context)
 
     if (source) {
       usedBy.push(source)
@@ -344,15 +311,19 @@ const mediaFilePath = (name: string) => {
   return filePath
 }
 
-export const findUploadedImage = async (name: string) => {
+const getMediaFileInfo = (path: string) => lstat(path).catch((error: NodeJS.ErrnoException) => {
+  if (error.code !== 'ENOENT') throw error
+  return undefined
+})
+
+export const findUploadedMedia = async (name: string) => {
   const type = allowedMimeByExt[extname(name).toLowerCase()]
-  if (!type?.startsWith('image/')) return
+  if (!type) return
 
   const path = mediaFilePath(name)
-  const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') throw error
-  })
+  const info = await getMediaFileInfo(path)
   if (!info?.isFile()) return
+  if (process.platform === 'win32' && basename(await realpath(path)) !== name) return
   return {
     path,
     meta: { type, size: info.size, mtime: info.mtime, etag: `W/"${info.size}-${info.mtimeMs}"` }
@@ -376,7 +347,7 @@ const toAsset = async (name: string, usageContexts?: AdminMediaUsageContext[]): 
     ...baseAsset,
     markdown: getMediaMarkdown(baseAsset)
   }
-  const usedBy = readMediaUsageSources(asset, usageContexts || await readMediaUsageContexts())
+  const usedBy = readMediaUsageSources(asset, usageContexts ?? await readMediaUsageContexts())
 
   return {
     ...asset,
@@ -391,21 +362,33 @@ export const readMediaAssets = async ({ type, includeUsage = true }: {
 } = {}) => {
   await ensureMediaDir()
 
-  const filenames = await readdir(mediaDir())
-  const usageContexts = includeUsage ? await readMediaUsageContexts() : []
+  const [filenames, usageContexts] = await Promise.all([
+    readdir(mediaDir()),
+    includeUsage ? readMediaUsageContexts() : []
+  ])
   const assets = await Promise.all(
     filenames
       .filter((filename) => {
         const mime = allowedMimeByExt[extname(filename).toLowerCase()]
         return mime && (!type || getMediaType(mime) === type)
       })
-      .map((filename) => toAsset(filename, usageContexts))
+      .map((filename) => toAsset(filename, usageContexts).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error
+        return null
+      }))
   )
 
-  return assets.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return assets.filter(asset => asset !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
-export const saveUploadedMedia = async (file: UploadedMediaFile) => {
+let pendingMediaMutation: Promise<unknown> = Promise.resolve()
+const mutateMedia = <T>(task: () => Promise<T>) => {
+  const result = pendingMediaMutation.then(task)
+  pendingMediaMutation = result.catch(() => {})
+  return result
+}
+
+export const saveUploadedMedia = (file: UploadedMediaFile) => mutateMedia(async () => {
   if (!file.filename || !file.data?.length) {
     throw createError({
       statusCode: 400,
@@ -434,13 +417,81 @@ export const saveUploadedMedia = async (file: UploadedMediaFile) => {
   await ensureMediaDir()
 
   const nameHash = createHash('sha1').update(file.data).digest('hex').slice(0, 10)
-  const name = `${sanitizeMediaBasename(originalName)}-${Date.now().toString(36)}-${nameHash}${ext}`
+  const stem = `${sanitizeMediaBasename(originalName)}-${Date.now().toString(36)}-${nameHash}`
+  for (let suffix = 0; ; suffix += 1) {
+    const name = `${stem}${suffix ? `-${suffix}` : ''}${ext}`
+    try {
+      await writeFile(mediaFilePath(name), file.data, { flag: 'wx' })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue
+      throw error
+    }
+    return toAsset(name)
+  }
+})
 
-  await writeFile(mediaFilePath(name), file.data)
+const mediaNameConflict = () => createError({
+  status: 409,
+  statusText: 'Media filename already exists'
+})
 
-  return toAsset(name)
-}
+export const renameMediaAsset = (name: string, requestedName: string, siteUrls: string[]) => mutateMedia(async () => {
+  const nextName = requestedName.trim()
+  const source = mediaFilePath(name)
+  const destination = mediaFilePath(nextName)
+  const extension = extname(name)
 
-export const deleteMediaAsset = async (name: string) => {
-  await unlink(mediaFilePath(name))
-}
+  if (
+    extname(nextName).toLowerCase() !== extension.toLowerCase() ||
+    Buffer.byteLength(nextName, 'utf8') > 255 ||
+    /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(nextName)
+  ) {
+    throw createError({ status: 400, statusText: 'Invalid new media filename' })
+  }
+
+  const [filenames, info] = await Promise.all([
+    readdir(mediaDir()).catch((error: NodeJS.ErrnoException): string[] => {
+      if (error.code !== 'ENOENT') throw error
+      return []
+    }),
+    getMediaFileInfo(source)
+  ])
+  if (!info?.isFile() || !filenames.includes(name)) {
+    throw createError({ status: 404, statusText: 'Media file not found' })
+  }
+  if (nextName === name) return toAsset(name)
+
+  const normalizedName = nextName.toLowerCase()
+  const diskConflict = filenames.some(item => item !== name && item.toLowerCase() === normalizedName)
+  if (diskConflict) throw mediaNameConflict()
+
+  const destinationInfo = await getMediaFileInfo(destination)
+  if (destinationInfo && (
+    normalizedName !== name.toLowerCase() || destinationInfo.ino !== info.ino || destinationInfo.dev !== info.dev
+  )) throw mediaNameConflict()
+
+  if (!destinationInfo) {
+    // Both URLs can resolve while the references are being written, without replacing an existing file.
+    await link(source, destination).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'EEXIST') throw mediaNameConflict()
+      throw error
+    })
+  }
+
+  try {
+    await mutateArticle(() => rewriteMediaReferences(name, nextName, siteUrls, () =>
+      destinationInfo ? rename(source, destination) : unlink(source)
+    ))
+  } catch (error) {
+    // Keep both files if a concurrent edit prevented restoring all references.
+    if (!destinationInfo && !(error instanceof AggregateError)) await unlink(destination)
+    throw error
+  } finally {
+    invalidatePublicArticleCache()
+    invalidatePublicAboutCache()
+  }
+
+  return toAsset(nextName)
+})
+
+export const deleteMediaAsset = (name: string) => mutateMedia(() => unlink(mediaFilePath(name)))
